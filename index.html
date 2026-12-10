@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planer">
+<title>Anwesenheitsplaner</title>
+<style>
+  :root { --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#8e8e93; --line:#e5e5ea; --accent:#0a84ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--text); padding-bottom:70px; }
+  header { padding:16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  h1 { margin:0; font-size:20px; }
+  .page { display:none; padding:12px; }
+  .page.active { display:block; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; padding:14px 0; border:0; background:none; font-size:15px; color:var(--muted); }
+  nav button.active { color:var(--accent); font-weight:600; }
+  .card { background:var(--card); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .monthbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .monthbar button { border:0; background:var(--bg); border-radius:8px; padding:8px 14px; font-size:16px; }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .dow { text-align:center; font-size:12px; color:var(--muted); padding:4px 0; }
+  .day { aspect-ratio:1; border-radius:8px; border:1px solid var(--line); font-size:13px; padding:3px; position:relative; background:#fff; }
+  .day small { display:block; font-size:9px; margin-top:2px; line-height:1.1; }
+  .day.heute { outline:2px solid var(--accent); }
+  .t-buero { background:#d6e9ff; } .t-homeoffice { background:#d9f5dd; } .t-frei { background:#ececf0; }
+  .t-urlaub { background:#fff0c9; } .t-dienstreise { background:#ead9ff; } .t-feiertag { background:#ffd9d9; }
+  select, input[type=number], input[type=time], input[type=text] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  button.primary { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:12px; font-size:16px; width:100%; margin-top:8px; }
+  button.sekundaer { background:var(--bg); color:var(--text); border:0; border-radius:10px; padding:10px; font-size:15px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:flex-end; z-index:10; }
+  .modal.open { display:flex; }
+  .sheet { background:var(--card); width:100%; border-radius:16px 16px 0 0; padding:16px; max-height:85vh; overflow:auto; }
+  .umschalter { display:flex; gap:6px; margin-bottom:8px; }
+  .umschalter button { flex:1; }
+  .umschalter button.an { background:var(--accent); color:#fff; }
+  .wochenzeile { display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); }
+  .wochenzeile .tag { width:44px; font-weight:600; }
+  .wochenzeile .info { flex:1; font-size:13px; }
+  .wochenzeile .zeit { font-size:13px; color:var(--muted); text-align:right; }
+  .schnell { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .schnell button { padding:10px 12px; border:0; border-radius:10px; font-size:14px; }
+</style>
+</head>
+<body>
+<header><h1 id="titel">Anwesenheitsplaner</h1></header>
+
+<div id="seite-kalender" class="page active">
+  <div class="card">
+    <label>Feiertagskalender (Mehrfachauswahl)</label>
+    <div id="feiertagsMenu"></div>
+  </div>
+  <div class="card">
+    <div class="schnell" id="schnellLeiste"></div>
+    <div class="umschalter">
+      <button class="sekundaer an" id="btnMonat">Monat</button>
+      <button class="sekundaer" id="btnWoche">Woche</button>
+    </div>
+    <div class="monthbar">
+      <button id="zurueck">‹</button>
+      <strong id="monatsname"></strong>
+      <button id="weiter">›</button>
+    </div>
+    <div id="ansichtMonat">
+      <div class="grid" id="kopfzeile"></div>
+      <div class="grid" id="tage"></div>
+    </div>
+    <div id="ansichtWoche" style="display:none"></div>
+  </div>
+</div>
+
+<div id="seite-dashboard" class="page"></div>
+<div id="seite-einstellungen" class="page"></div>
+
+<nav>
+  <button data-seite="kalender" class="active">Kalender</button>
+  <button data-seite="dashboard">Dashboard</button>
+  <button data-seite="einstellungen">Einstellungen</button>
+</nav>
+
+<div class="modal" id="tagModal"><div class="sheet" id="tagSheet"></div></div>
+Teil 2-2: Daten, Feiertage, Vorlagen und Saldo
+<script>
+// ---------- Speicher (nur auf dem iPhone, im Browser) ----------
+const KEY = 'anwesenheitsplaner_v1';
+const TAGESARTEN = {
+  buero:'Büro', homeoffice:'Homeoffice', frei:'Frei',
+  urlaub:'Urlaub', dienstreise:'Dienstreise', feiertag:'Feiertag'
+};
+const standard = {
+  einstellungen: {
+    wochenSollStunden: 40,
+    vorarbeitMinuten: 0,
+    fruehstueckMinuten: 15,
+    nachmittagMinuten: 15,
+    startdatum: '',          // ab wann der Saldo gezählt wird
+    schnellart: 'buero',     // Tipp auf einen Tag setzt diese Art
+    kalender: { bw:true, moehlin:false }
+  },
+  vorlagen: [
+    { name:'Normaler Bürotag', art:'buero', kommen:'07:30', gehen:'16:30', fruehstueck:true, nachmittag:true },
+    { name:'Homeoffice-Tag', art:'homeoffice', kommen:'08:00', gehen:'17:00', fruehstueck:true, nachmittag:true }
+  ],
+  tage: {}   // 'JJJJ-MM-TT': { art, kommen, gehen, fruehstueck, nachmittag }
+};
+let daten = JSON.parse(localStorage.getItem(KEY) || 'null') || standard;
+// Felder aus älteren Sicherungen ergänzen
+daten.vorlagen = daten.vorlagen || standard.vorlagen;
+daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen);
+function speichern(){ localStorage.setItem(KEY, JSON.stringify(daten)); }
+
+// ---------- Hilfsfunktionen ----------
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+function ostern(jahr){
+  const a=jahr%19,b=Math.floor(jahr/100),c=jahr%100,d=Math.floor(b/4),e=b%4;
+  const f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
+  const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4;
+  const l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const monat=Math.floor((h+l-7*m+114)/31),tag=((h+l-7*m+114)%31)+1;
+  return new Date(jahr,monat-1,tag);
+}
+function plusTage(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+
+// ---------- Feiertage ----------
+function feiertageBW(jahr){
+  const o=ostern(jahr), f={};
+  f[jahr+'-01-01']='Neujahr';
+  f[jahr+'-01-06']='Heilige Drei Könige';
+  f[iso(plusTage(o,-2))]='Karfreitag';
+  f[iso(plusTage(o,1))]='Ostermontag';
+  f[jahr+'-05-01']='Tag der Arbeit';
+  f[iso(plusTage(o,39))]='Christi Himmelfahrt';
+  f[iso(plusTage(o,50))]='Pfingstmontag';
+  f[iso(plusTage(o,60))]='Fronleichnam';
+  f[jahr+'-10-03']='Tag der Deutschen Einheit';
+  f[jahr+'-11-01']='Allerheiligen';
+  f[jahr+'-12-25']='1. Weihnachtstag';
+  f[jahr+'-12-26']='2. Weihnachtstag';
+  return f;
+}
+function feiertageMoehlin(jahr){
+  const o=ostern(jahr), f={};
+  f[jahr+'-01-01']='Neujahr';
+  f[jahr+'-01-02']='Berchtoldstag';
+  f[iso(plusTage(o,-2))]='Karfreitag';
+  f[iso(plusTage(o,1))]='Ostermontag';
+  f[jahr+'-05-01']='Tag der Arbeit';
+  f[iso(plusTage(o,39))]='Auffahrt';
+  f[iso(plusTage(o,50))]='Pfingstmontag';
+  f[jahr+'-08-01']='Bundesfeier';
+  f[jahr+'-11-01']='Allerheiligen';
+  f[jahr+'-12-25']='Weihnachten';
+  f[jahr+'-12-26']='Stephanstag';
+  return f;
+}
+const KALENDER = {
+  bw:     { name:'Baden-Württemberg (DE)', fn:feiertageBW },
+  moehlin:{ name:'Möhlin, Aargau (CH)',    fn:feiertageMoehlin }
+};
+function feiertagFuer(datum){
+  const jahr = datum.slice(0,4);
+  for (const k in KALENDER){
+    if (!daten.einstellungen.kalender[k]) continue;
+    const name = KALENDER[k].fn(jahr)[datum];
+    if (name) return name;
+  }
+  return null;
+}
+
+// ---------- Tagesart und Arbeitszeit ----------
+function tagesart(datum){
+  const eintrag = daten.tage[datum];
+  if (eintrag && eintrag.art) return eintrag.art;
+  return feiertagFuer(datum) ? 'feiertag' : null;
+}
+function minutenAusUhrzeit(s){ if(!s) return null; const [h,m]=s.split(':').map(Number); return h*60+m; }
+function istMinuten(datum){
+  const e = daten.tage[datum];
+  if (!e || !e.kommen || !e.gehen) return 0;
+  let m = minutenAusUhrzeit(e.gehen) - minutenAusUhrzeit(e.kommen);
+  if (e.fruehstueck) m -= daten.einstellungen.fruehstueckMinuten;
+  if (e.nachmittag)  m -= daten.einstellungen.nachmittagMinuten;
+  return Math.max(0, m);
+}
+function sollMinutenTag(datum){
+  const art = tagesart(datum);
+  const wochentag = new Date(datum+'T12:00:00').getDay();
+  if (wochentag===0 || wochentag===6) return 0;
+  if (['frei','urlaub','feiertag'].includes(art)) return 0;
+  const basis = daten.einstellungen.wochenSollStunden*60/5;
+  return basis + daten.einstellungen.vorarbeitMinuten;
+}
+function fmt(min){
+  const v = min<0?'-':''; min=Math.abs(Math.round(min));
+  return v + Math.floor(min/60)+':'+pad(min%60)+' h';
+}
+
+// ---------- Laufender Überstundensaldo ----------
+// Zählt vom Startdatum bis gestern: Ist minus Soll, nur für Tage mit Eintrag
+function gesamtSaldo(){
+  const start = daten.einstellungen.startdatum;
+  if (!start) return null;
+  const bis = iso(plusTage(new Date(), -1));
+  let saldo = 0;
+  for (let d=new Date(start+'T12:00:00'); iso(d)<=bis; d=plusTage(d,1)){
+    const dt = iso(d);
+    const hatEintrag = daten.tage[dt] && daten.tage[dt].kommen && daten.tage[dt].gehen;
+    const istArbeitstag = sollMinutenTag(dt) > 0;
+    if (hatEintrag || istArbeitstag) saldo += istMinuten(dt) - sollMinutenTag(dt);
+  }
+  return saldo;
+}
+
+// ---------- Vorlagen anwenden ----------
+function vorlageAnwenden(datum, v){
+  daten.tage[datum] = {
+    art: v.art, kommen: v.kommen, gehen: v.gehen,
+    fruehstueck: !!v.fruehstueck, nachmittag: !!v.nachmittag
+  };
+  speichern();
+}
+</script>
+Teil 2-3: Oberfläche, Wochenansicht, Schnellauswahl, Dashboard und Export
+<script>
+let anzeige = new Date(); anzeige.setDate(1);
+let wochenStart = montagDerWoche(new Date());
+let ansicht = 'monat';
+const WOCHENTAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+function montagDerWoche(d){ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
+
+// ---------- Navigation ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('seite-'+b.dataset.seite).classList.add('active');
+  zeichneAlles();
+});
+
+// ---------- Feiertags-Dropdown mit Mehrfachauswahl ----------
+function zeichneFeiertagsMenu(){
+  const box = document.getElementById('feiertagsMenu');
+  const offen = box.querySelector('details') && box.querySelector('details').open;
+  box.innerHTML = '<details'+(offen?' open':'')+'><summary style="font-size:16px;padding:6px 0">Kalender wählen</summary>' +
+    Object.keys(KALENDER).map(k =>
+      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px">' +
+      '<input type="checkbox" data-k="'+k+'" '+(daten.einstellungen.kalender[k]?'checked':'')+'> '+KALENDER[k].name+'</label>'
+    ).join('') + '</details>';
+  box.querySelectorAll('input').forEach(i => i.onchange = () => {
+    daten.einstellungen.kalender[i.dataset.k] = i.checked;
+    speichern(); zeichneAlles();
+  });
+}
+
+// ---------- Schnellauswahl: Tipp auf einen Tag setzt die gewählte Art ----------
+function zeichneSchnellLeiste(){
+  const s = daten.einstellungen;
+  const farben = { buero:'#d6e9ff', homeoffice:'#d9f5dd', frei:'#ececf0', urlaub:'#fff0c9', dienstreise:'#ead9ff' };
+  document.getElementById('schnellLeiste').innerHTML =
+    '<span style="font-size:13px;color:#8e8e93;width:100%">Schnell setzen, dann auf einen Tag tippen:</span>' +
+    Object.keys(farben).map(k =>
+      '<button data-art="'+k+'" style="background:'+farben[k]+(s.schnellart===k?';outline:2px solid #0a84ff':'')+'">'+TAGESARTEN[k]+'</button>'
+    ).join('') +
+    '<button data-art="menue" style="background:#fff;border:1px solid #e5e5ea'+(s.schnellart==='menue'?';outline:2px solid #0a84ff':'')+'">Menü öffnen</button>';
+  document.querySelectorAll('#schnellLeiste button').forEach(b => b.onclick = () => {
+    s.schnellart = b.dataset.art; speichern(); zeichneSchnellLeiste();
+  });
+}
+function tagGetippt(datum){
+  const art = daten.einstellungen.schnellart;
+  if (art === 'menue') { oeffneTag(datum); return; }
+  const e = daten.tage[datum] || {};
+  if (e.art === art) { delete e.art; daten.tage[datum] = e; }   // zweiter Tipp nimmt die Art wieder weg
+  else { e.art = art; daten.tage[datum] = e; }
+  speichern(); zeichneAlles();
+}
+
+// ---------- Monatsansicht ----------
+function zeichneMonat(){
+  document.getElementById('monatsname').textContent = MONATE[anzeige.getMonth()]+' '+anzeige.getFullYear();
+  document.getElementById('kopfzeile').innerHTML = WOCHENTAGE.map(w=>'<div class="dow">'+w+'</div>').join('');
+  const jahr=anzeige.getFullYear(), monat=anzeige.getMonth();
+  const erster = (new Date(jahr,monat,1).getDay()+6)%7;
+  const anzahl = new Date(jahr,monat+1,0).getDate();
+  const heute = iso(new Date());
+  let html = '';
+  for(let i=0;i<erster;i++) html += '<div></div>';
+  for(let t=1;t<=anzahl;t++){
+    const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
+    const art = tagesart(datum);
+    html += '<button class="day '+(art?'t-'+art:'')+(datum===heute?' heute':'')+'" data-d="'+datum+'">'+t+
+            '<small>'+(art?TAGESARTEN[art]:'')+'</small></button>';
+  }
+  document.getElementById('tage').innerHTML = html;
+  document.querySelectorAll('#tage .day').forEach(b => {
+    b.onclick = () => tagGetippt(b.dataset.d);
+    let timer; b.ontouchstart = () => { timer = setTimeout(() => oeffneTag(b.dataset.d), 600); };
+    b.ontouchend = b.ontouchmove = () => clearTimeout(timer);
+  });
+}
+
+// ---------- Wochenansicht ----------
+function zeichneWoche(){
+  const ende = plusTage(wochenStart,6);
+  document.getElementById('monatsname').textContent =
+    'Woche '+iso(wochenStart).split('-').reverse().slice(0,2).join('.')+' – '+iso(ende).split('-').reverse().slice(0,2).join('.')+'.';
+  const heute = iso(new Date());
+  let html = '', sollW=0, istW=0;
+  for(let i=0;i<7;i++){
+    const datum = iso(plusTage(wochenStart,i));
+    const art = tagesart(datum), name = feiertagFuer(datum);
+    const e = daten.tage[datum] || {};
+    sollW += sollMinutenTag(datum); istW += istMinuten(datum);
+    html += '<div class="wochenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'"'+(datum===heute?' style="outline:2px solid #0a84ff"':'')+'>' +
+      '<div class="tag">'+WOCHENTAGE[i]+'<br><span style="font-weight:400;font-size:12px">'+datum.slice(8)+'.</span></div>' +
+      '<div class="info">'+(art?TAGESARTEN[art]:'—')+(name?' ('+name+')':'')+
+        (e.kommen&&e.gehen?'<br>'+e.kommen+' – '+e.gehen:'')+'</div>' +
+      '<div class="zeit">'+(istMinuten(datum)?fmt(istMinuten(datum)):'')+'</div></div>';
+  }
+  html += '<p style="font-size:14px">Woche: Soll '+fmt(sollW)+', Ist '+fmt(istW)+', Saldo <b>'+fmt(istW-sollW)+'</b></p>';
+  document.getElementById('ansichtWoche').innerHTML = html;
+  document.querySelectorAll('#ansichtWoche .wochenzeile').forEach(z => z.onclick = () => tagGetippt(z.dataset.d));
+}
+
+function zeichneKalender(){
+  const monat = ansicht==='monat';
+  document.getElementById('ansichtMonat').style.display = monat?'block':'none';
+  document.getElementById('ansichtWoche').style.display = monat?'none':'block';
+  document.getElementById('btnMonat').classList.toggle('an', monat);
+  document.getElementById('btnWoche').classList.toggle('an', !monat);
+  monat ? zeichneMonat() : zeichneWoche();
+}
+document.getElementById('btnMonat').onclick = () => { ansicht='monat'; zeichneKalender(); };
+document.getElementById('btnWoche').onclick = () => { ansicht='woche'; zeichneKalender(); };
+document.getElementById('zurueck').onclick = () => {
+  if (ansicht==='monat') anzeige.setMonth(anzeige.getMonth()-1); else wochenStart = plusTage(wochenStart,-7);
+  zeichneKalender();
+};
+document.getElementById('weiter').onclick = () => {
+  if (ansicht==='monat') anzeige.setMonth(anzeige.getMonth()+1); else wochenStart = plusTage(wochenStart,7);
+  zeichneKalender();
+};
+
+// ---------- Tag bearbeiten (mit Vorlagen) ----------
+function oeffneTag(datum){
+  const e = daten.tage[datum] || {};
+  const f = feiertagFuer(datum);
+  const s = daten.einstellungen;
+  document.getElementById('tagSheet').innerHTML =
+    '<h3>'+datum.split('-').reverse().join('.')+(f?' – '+f:'')+'</h3>' +
+    '<label>Vorlage anwenden</label><div class="schnell">' +
+      daten.vorlagen.map((v,i)=>'<button class="sekundaer" data-v="'+i+'">'+v.name+'</button>').join('') + '</div>' +
+    '<label>Tagesart</label><select id="fArt"><option value="">(automatisch / leer)</option>' +
+      Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('') + '</select>' +
+    '<div class="row"><div><label>Kommen</label><input type="time" id="fKommen" value="'+(e.kommen||'')+'"></div>' +
+    '<div><label>Gehen</label><input type="time" id="fGehen" value="'+(e.gehen||'')+'"></div></div>' +
+    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
+    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label>' +
+    '<button class="primary" id="fSpeichern">Speichern</button>' +
+    '<button class="sekundaer" id="fAlsVorlage" style="width:100%;margin-top:8px">Als neue Vorlage speichern</button>' +
+    '<button class="primary" id="fLoeschen" style="background:#ff453a">Eintrag löschen</button>';
+  document.getElementById('tagModal').classList.add('open');
+  document.querySelectorAll('#tagSheet [data-v]').forEach(b => b.onclick = () => {
+    vorlageAnwenden(datum, daten.vorlagen[b.dataset.v]); schliesseTag(); zeichneAlles();
+  });
+  const lies = () => ({
+    art: document.getElementById('fArt').value,
+    kommen: document.getElementById('fKommen').value,
+    gehen: document.getElementById('fGehen').value,
+    fruehstueck: document.getElementById('fFr').checked,
+    nachmittag: document.getElementById('fNa').checked
+  });
+  document.getElementById('fSpeichern').onclick = () => { daten.tage[datum] = lies(); speichern(); schliesseTag(); zeichneAlles(); };
+  document.getElementById('fAlsVorlage').onclick = () => {
+    const name = prompt('Name der Vorlage:'); if(!name) return;
+    daten.vorlagen.push(Object.assign({name:name}, lies())); speichern(); schliesseTag(); zeichneAlles();
+  };
+  document.getElementById('fLoeschen').onclick = () => { delete daten.tage[datum]; speichern(); schliesseTag(); zeichneAlles(); };
+}
+function schliesseTag(){ document.getElementById('tagModal').classList.remove('open'); }
+document.getElementById('tagModal').onclick = e => { if(e.target.id==='tagModal') schliesseTag(); };
+
+// ---------- Dashboard ----------
+function zeichneDashboard(){
+  const heute = new Date();
+  const mo = montagDerWoche(heute);
+  let sollW=0, istW=0;
+  for(let i=0;i<7;i++){ const dt=iso(plusTage(mo,i)); sollW+=sollMinutenTag(dt); istW+=istMinuten(dt); }
+  const jahr=heute.getFullYear(), monat=heute.getMonth();
+  let sollM=0, istM=0, zaehler={};
+  const anzahl=new Date(jahr,monat+1,0).getDate();
+  for(let t=1;t<=anzahl;t++){
+    const dt=jahr+'-'+pad(monat+1)+'-'+pad(t);
+    sollM+=sollMinutenTag(dt); istM+=istMinuten(dt);
+    const a=tagesart(dt); if(a) zaehler[a]=(zaehler[a]||0)+1;
+  }
+  const zeile = (titel,soll,ist) => '<div class="card"><strong>'+titel+'</strong>' +
+    '<p>Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Saldo: <b>'+fmt(ist-soll)+'</b></p></div>';
+  const gs = gesamtSaldo();
+  const gesamt = '<div class="card"><strong>Überstundensaldo gesamt</strong><p>' +
+    (gs===null ? 'Bitte unter Einstellungen ein Startdatum setzen.' : 'Seit '+daten.einstellungen.startdatum.split('-').reverse().join('.')+': <b>'+fmt(gs)+'</b> (bis gestern)') + '</p></div>';
+  document.getElementById('seite-dashboard').innerHTML =
+    gesamt + zeile('Diese Woche',sollW,istW) + zeile(MONATE[monat]+' '+jahr,sollM,istM) +
+    '<div class="card"><strong>Tage im Monat</strong><p>' +
+    (Object.keys(TAGESARTEN).map(k=>TAGESARTEN[k]+': '+(zaehler[k]||0)).join('<br>')) + '</p></div>';
+}
+
+// ---------- Einstellungen und Export ----------
+function zeichneEinstellungen(){
+  const s = daten.einstellungen;
+  document.getElementById('seite-einstellungen').innerHTML =
+    '<div class="card"><label>Wöchentliche Soll-Arbeitszeit (Stunden)</label><input type="number" step="0.25" id="eWoche" value="'+s.wochenSollStunden+'">' +
+    '<label>Vorarbeit pro Arbeitstag für Brückentage (Minuten)</label><input type="number" id="eVor" value="'+s.vorarbeitMinuten+'">' +
+    '<label>Frühstückspause (Minuten)</label><input type="number" id="eFr" value="'+s.fruehstueckMinuten+'">' +
+    '<label>Nachmittagspause (Minuten)</label><input type="number" id="eNa" value="'+s.nachmittagMinuten+'">' +
+    '<label>Startdatum für den Überstundensaldo</label><input type="date" id="eStart" value="'+s.startdatum+'" style="font-size:16px;padding:8px;border:1px solid #e5e5ea;border-radius:8px;width:100%">' +
+    '<button class="primary" id="eSpeichern">Einstellungen speichern</button></div>' +
+    '<div class="card"><strong>Vorlagen</strong>' +
+      daten.vorlagen.map((v,i)=>'<p>'+v.name+' ('+v.kommen+' – '+v.gehen+') <button class="sekundaer" data-del="'+i+'">Löschen</button></p>').join('') + '</div>' +
+    '<div class="card"><button class="primary" id="exCsv">Export als CSV (Excel)</button>' +
+    '<button class="primary" id="exSicherung">Sicherung exportieren</button>' +
+    '<label>Sicherung wiederherstellen</label><input type="file" id="imSicherung" accept=".json"></div>';
+  document.getElementById('eSpeichern').onclick = () => {
+    s.wochenSollStunden = Number(document.getElementById('eWoche').value)||0;
+    s.vorarbeitMinuten  = Number(document.getElementById('eVor').value)||0;
+    s.fruehstueckMinuten= Number(document.getElementById('eFr').value)||0;
+    s.nachmittagMinuten = Number(document.getElementById('eNa').value)||0;
+    s.startdatum        = document.getElementById('eStart').value;
+    speichern(); zeichneAlles(); alert('Gespeichert');
+  };
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    daten.vorlagen.splice(Number(b.dataset.del),1); speichern(); zeichneEinstellungen();
+  });
+  document.getElementById('exCsv').onclick = exportCsv;
+  document.getElementById('exSicherung').onclick = exportSicherung;
+  document.getElementById('imSicherung').onchange = importSicherung;
+}
+function download(name, inhalt, typ){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([inhalt],{type:typ}));
+  a.download=name; a.click();
+}
+function exportCsv(){
+  const zeilen=['Datum;Tagesart;Kommen;Gehen;Fruehstueck;Nachmittag;Ist_Minuten;Soll_Minuten'];
+  Object.keys(daten.tage).sort().forEach(d=>{
+    const e=daten.tage[d];
+    zeilen.push([d,TAGESARTEN[tagesart(d)]||'',e.kommen||'',e.gehen||'',e.fruehstueck?'ja':'nein',e.nachmittag?'ja':'nein',istMinuten(d),sollMinutenTag(d)].join(';'));
+  });
+  download('anwesenheit.csv','\ufeff'+zeilen.join('\n'),'text/csv;charset=utf-8');
+}
+function exportSicherung(){ download('planer-sicherung.json',JSON.stringify(daten,null,2),'application/json'); }
+function importSicherung(ev){
+  const datei=ev.target.files[0]; if(!datei) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ daten=JSON.parse(r.result); speichern(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
+  r.readAsText(datei);
+}
+
+// ---------- Start ----------
+function zeichneAlles(){ zeichneFeiertagsMenu(); zeichneSchnellLeiste(); zeichneKalender(); zeichneDashboard(); zeichneEinstellungen(); }
+zeichneAlles();
+</script>
+</body>
+</html>
+Benutzung der Version 2
+Die drei Teile 2-1, 2-2 und 2-3 in dieser Reihenfolge in eine Datei kopieren, die index.html heißt
+Im Kalender oben eine Tagesart wählen und dann auf Tage tippen, ein zweiter Tipp nimmt die Art wieder weg
+Ein langer Druck auf einen Tag öffnet das Menü mit Zeiten, Pausen und Vorlagen, bei "Menü öffnen" genügt ein normaler Tipp
+Unter Einstellungen das Startdatum für den Überstundensaldo setzen, sonst bleibt der Gesamtsaldo leer
+Erweiterung: Standort mit Kommen- und Gehen-Knopf
+Diese Erweiterung wird an Version 2 angehängt. Sie besteht aus zwei Änderungen. Erstens kommt der Block unten direkt vor die letzte Zeile zeichneAlles(); am Ende von Teil 2-3, also vor den Abschnitt mit der Überschrift Start. Zweitens wird im Standardobjekt standard.einstellungen in Teil 2-2 hinter schnellart: 'buero', die Zeile orte: { buero:null, zuhause:null, radius:300 }, ergänzt.
+Teil 3-1: Standortlogik und Aufruf per Adresse
+// ---------- Standort: Kommen und Gehen per Adresse ----------
+// Aufruf: index.html?aktion=kommen  oder  index.html?aktion=gehen
+function entfernungMeter(a, b){
+  const R = 6371000, rad = x => x*Math.PI/180;
+  const dLat = rad(b.lat-a.lat), dLon = rad(b.lon-a.lon);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function holeStandort(){
+  return new Promise((ok, fehler) => {
+    if (!navigator.geolocation) { fehler(new Error('Kein Standort verfügbar')); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => ok({ lat:p.coords.latitude, lon:p.coords.longitude }),
+      e => fehler(e),
+      { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
+    );
+  });
+}
+function jetztUhrzeit(){ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+
+async function standortSpeichern(welcher){
+  try {
+    const pos = await holeStandort();
+    daten.einstellungen.orte[welcher] = pos;
+    speichern(); zeichneAlles();
+    alert('Standort für '+(welcher==='buero'?'Büro':'Zuhause')+' gespeichert');
+  } catch(x) { alert('Standort nicht verfügbar. Bitte in den iPhone-Einstellungen für Safari den Standortzugriff erlauben.'); }
+}
+
+async function aktionKommenGehen(aktion){
+  const orte = daten.einstellungen.orte;
+  const heute = iso(new Date());
+  const e = daten.tage[heute] || {};
+  let pos = null;
+  try { pos = await holeStandort(); } catch(x) { pos = null; }
+
+  if (aktion === 'kommen') {
+    let art = e.art || 'buero';
+    let hinweis = '';
+    if (pos && orte.buero && entfernungMeter(pos, orte.buero) <= orte.radius) { art = 'buero'; hinweis = 'Am Büro erkannt.'; }
+    else if (pos && orte.zuhause && entfernungMeter(pos, orte.zuhause) <= orte.radius) { art = 'homeoffice'; hinweis = 'Zuhause erkannt.'; }
+    else if (!pos) { hinweis = 'Standort nicht verfügbar, Art bitte prüfen.'; }
+    else { hinweis = 'Weder Büro noch Zuhause erkannt, Art bitte prüfen.'; }
+    e.art = art; e.kommen = jetztUhrzeit();
+    daten.tage[heute] = e;
+    speichern(); zeichneAlles();
+    alert('Kommen eingetragen: '+e.kommen+' ('+TAGESARTEN[art]+'). '+hinweis);
+  }
+  if (aktion === 'gehen') {
+    if (!e.kommen) { alert('Heute ist noch keine Kommen-Zeit eingetragen.'); return; }
+    e.gehen = jetztUhrzeit();
+    daten.tage[heute] = e;
+    speichern(); zeichneAlles();
+    alert('Gehen eingetragen: '+e.gehen+'. Ist-Zeit heute: '+fmt(istMinuten(heute)));
+  }
+}
+
+// Beim Start prüfen, ob eine Aktion in der Adresse steht
+(function(){
+  const aktion = new URLSearchParams(location.search).get('aktion');
+  if (aktion === 'kommen' || aktion === 'gehen') {
+    aktionKommenGehen(aktion).then(() => history.replaceState(null, '', location.pathname));
+  }
+})();
+Teil 3-2: Orte festlegen in den Einstellungen
+In der Funktion zeichneEinstellungen in Teil 2-3 wird direkt vor der Zeile mit '<div class="card"><strong>Vorlagen</strong>' dieser Block als weiteres Element der Zeichenkette eingefügt:
+    '<div class="card"><strong>Orte</strong>' +
+    '<p style="font-size:13px;color:#8e8e93">Stell dich an den Ort und tippe auf den passenden Knopf.</p>' +
+    '<p>Büro: '+(s.orte.buero?'gespeichert':'nicht gesetzt')+'</p>' +
+    '<button class="sekundaer" id="ortBuero" style="width:100%">Büro-Standort jetzt speichern</button>' +
+    '<p>Zuhause: '+(s.orte.zuhause?'gespeichert':'nicht gesetzt')+'</p>' +
+    '<button class="sekundaer" id="ortZuhause" style="width:100%">Zuhause-Standort jetzt speichern</button>' +
+    '<label>Erkennungsradius (Meter)</label><input type="number" id="eRadius" value="'+s.orte.radius+'"></div>' +
+Außerdem kommen in derselben Funktion nach der Zeile document.getElementById('exCsv').onclick = exportCsv; diese drei Zeilen hinzu:
+  document.getElementById('ortBuero').onclick = () => standortSpeichern('buero');
+  document.getElementById('ortZuhause').onclick = () => standortSpeichern('zuhause');
+  document.getElementById('eRadius').onchange = e => { s.orte.radius = Number(e.target.value)||300; speichern(); };

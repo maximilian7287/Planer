@@ -7,52 +7,111 @@
 <meta name="apple-mobile-web-app-title" content="Planer">
 <title>Anwesenheitsplaner</title>
 <style>
-  :root { --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#8e8e93; --line:#e5e5ea; --accent:#0a84ff; }
+  :root { --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#8e8e93; --line:#e5e5ea; --accent:#0a84ff; --feld:#fff; --sek:#f2f2f7; --heuteBg:#eaf3ff; --leise:#f8f8fa; --plus:#248a3d; --minus:#d70015; }
+  body.dunkel { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --muted:#98989f; --line:#38383a; --accent:#0a84ff; --feld:#2c2c2e; --sek:#2c2c2e; --heuteBg:#12304f; --leise:#242426; --plus:#30d158; --minus:#ff6961; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--text); padding-bottom:70px; }
   header { padding:16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
   h1 { margin:0; font-size:20px; }
-  .page { display:none; padding:12px; }
+  .page { display:none; padding:12px; max-width:1200px; margin:0 auto; }
   .page.active { display:block; }
   nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   nav button { flex:1; padding:14px 0; border:0; background:none; font-size:15px; color:var(--muted); }
   nav button.active { color:var(--accent); font-weight:600; }
   .card { background:var(--card); border-radius:12px; padding:12px; margin-bottom:12px; }
   .monthbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-  .monthbar button { border:0; background:var(--bg); border-radius:8px; padding:8px 14px; font-size:16px; }
+  .monthbar button { border:0; background:var(--sek); color:var(--text); border-radius:8px; padding:8px 14px; font-size:16px; }
   .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
   .dow { text-align:center; font-size:12px; color:var(--muted); padding:4px 0; }
-  .day { aspect-ratio:1; border-radius:8px; border:1px solid var(--line); font-size:13px; padding:3px; position:relative; background:#fff; }
+  .day { aspect-ratio:1; border-radius:8px; border:1px solid var(--line); font-size:13px; padding:3px; position:relative; background:var(--feld); color:var(--text); }
   .day small { display:block; font-size:9px; margin-top:2px; line-height:1.1; }
   .day.heute { outline:2px solid var(--accent); }
-  .t-buero { background:#d6e9ff; } .t-homeoffice { background:#d9f5dd; } .t-frei { background:#ececf0; }
-  .t-urlaub { background:#fff0c9; } .t-dienstreise { background:#ead9ff; } .t-feiertag { background:#ffd9d9; }
-  select, input[type=number], input[type=time] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
+  .t-buero { background:#d6e9ff; color:#1c1c1e; } .t-homeoffice { background:#d9f5dd; color:#1c1c1e; } .t-frei { background:#ececf0; color:#1c1c1e; }
+  .t-urlaub { background:#fff0c9; color:#1c1c1e; } .t-dienstreise { background:#ead9ff; color:#1c1c1e; } .t-feiertag { background:#ffd9d9; color:#1c1c1e; }
+  select, input[type=number], input[type=time], input[type=text], input[type=date] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; background:var(--feld); color:var(--text); }
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   .row { display:flex; gap:8px; }
   .row > * { flex:1; }
   button.primary { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:12px; font-size:16px; width:100%; margin-top:8px; }
+  button.sekundaer { background:var(--sek); color:var(--text); border:0; border-radius:10px; padding:10px; font-size:15px; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:flex-end; z-index:10; }
   .modal.open { display:flex; }
-  .sheet { background:var(--card); width:100%; border-radius:16px 16px 0 0; padding:16px; max-height:85vh; overflow:auto; }
+  .sheet { background:var(--card); color:var(--text); width:100%; border-radius:16px 16px 0 0; padding:16px; max-height:85vh; overflow:auto; }
+  .umschalter { display:flex; gap:6px; margin-bottom:8px; }
+  .umschalter button { flex:1; }
+  .umschalter button.an { background:var(--accent); color:#fff; }
+  .wochenzeile { display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); }
+  .wochenzeile .tag { width:44px; font-weight:600; }
+  .wochenzeile .info { flex:1; font-size:13px; }
+  .wochenzeile .zeit { font-size:13px; color:var(--muted); text-align:right; }
+  .schnell { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .schnell button { padding:10px 12px; border:0; border-radius:10px; font-size:14px; color:var(--text); }
+  .listenzeile { display:grid; grid-template-columns:52px 1fr 46px 46px 50px 56px; gap:4px; align-items:center; padding:6px 8px; border-radius:8px; margin-bottom:3px; font-size:12px; border:1px solid var(--line); }
+  .listenzeile.kopf { font-weight:600; color:var(--muted); border:0; background:none; }
+  .plus { color:var(--plus); } .minus { color:var(--minus); }
+  .legende { display:flex; gap:14px; font-size:12px; color:var(--muted); margin:4px 0 8px; }
+  .legende i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
+  .heuteLayout { display:grid; grid-template-columns:1fr; gap:12px; }
+  @media (min-width:900px) { .heuteLayout { grid-template-columns:minmax(300px,380px) 1fr; align-items:start; } }
+  .heuteDatum { font-size:15px; color:var(--muted); margin-bottom:6px; }
+  .zeitKarte { border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:10px; }
+  .zeitKarte h4 { margin:0 0 6px; font-size:15px; }
+  .jetztBtn { background:var(--sek); color:var(--text); border:0; border-radius:8px; padding:8px 10px; font-size:13px; margin-top:6px; width:100%; }
+  .tabelle { width:100%; border-collapse:collapse; font-size:12px; }
+  .tabelle th { text-align:left; color:var(--muted); font-weight:600; padding:6px 4px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); }
+  .tabelle td { padding:6px 4px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .tabelle tr.heuteZeile td { background:var(--heuteBg); }
+  .tabelle tr.klick { cursor:pointer; }
+  .punkt { display:inline-block; width:10px; height:10px; border-radius:50%; background:#34c759; }
+  .tabelleBox { overflow-x:auto; }
+  .kennzahlen { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:8px; }
+  .kennzahl { background:var(--leise); border-radius:10px; padding:10px; }
+  .kennzahl span { display:block; font-size:12px; color:var(--muted); }
+  .kennzahl b { font-size:18px; }
+  .balken { height:10px; background:var(--sek); border-radius:6px; overflow:hidden; margin-top:6px; }
+  .balken div { height:100%; background:#ffcc00; }
 </style>
 </head>
 <body>
 <header><h1 id="titel">Anwesenheitsplaner</h1></header>
 
-<div id="seite-kalender" class="page active">
+<div id="seite-heute" class="page active">
+  <div class="heuteLayout">
+    <div class="card" id="heuteLinks"></div>
+    <div class="card">
+      <div class="monthbar">
+        <button id="hZurueck">‹</button>
+        <strong id="hMonatsname"></strong>
+        <button id="hWeiter">›</button>
+      </div>
+      <div class="tabelleBox" id="heuteTabelle"></div>
+    </div>
+  </div>
+</div>
+
+<div id="seite-kalender" class="page">
   <div class="card">
     <label>Feiertagskalender (Mehrfachauswahl)</label>
     <div id="feiertagsMenu"></div>
   </div>
   <div class="card">
+    <div class="schnell" id="schnellLeiste"></div>
+    <div class="umschalter">
+      <button class="sekundaer an" id="btnMonat">Monat</button>
+      <button class="sekundaer" id="btnWoche">Woche</button>
+      <button class="sekundaer" id="btnListe">Liste</button>
+    </div>
     <div class="monthbar">
       <button id="zurueck">‹</button>
       <strong id="monatsname"></strong>
       <button id="weiter">›</button>
     </div>
-    <div class="grid" id="kopfzeile"></div>
-    <div class="grid" id="tage"></div>
+    <div id="ansichtMonat">
+      <div class="grid" id="kopfzeile"></div>
+      <div class="grid" id="tage"></div>
+    </div>
+    <div id="ansichtWoche" style="display:none"></div>
+    <div id="ansichtListe" style="display:none"></div>
   </div>
 </div>
 
@@ -60,7 +119,8 @@
 <div id="seite-einstellungen" class="page"></div>
 
 <nav>
-  <button data-seite="kalender" class="active">Kalender</button>
+  <button data-seite="heute" class="active">Heute</button>
+  <button data-seite="kalender">Kalender</button>
   <button data-seite="dashboard">Dashboard</button>
   <button data-seite="einstellungen">Einstellungen</button>
 </nav>
@@ -80,12 +140,23 @@ const standard = {
     vorarbeitMinuten: 0,
     fruehstueckMinuten: 15,
     nachmittagMinuten: 15,
+    urlaubstageProJahr: 30,
+    dunkelmodus: false,
+    startdatum: '',
+    schnellart: 'buero',
     kalender: { bw:true, moehlin:false }
   },
-  tage: {}   // 'JJJJ-MM-TT': { art, kommen, gehen, fruehstueck, nachmittag }
+  vorlagen: [
+    { name:'Normaler Bürotag', art:'buero', kommen:'07:30', gehen:'16:30', fruehstueck:true, nachmittag:true },
+    { name:'Homeoffice-Tag', art:'homeoffice', kommen:'08:00', gehen:'17:00', fruehstueck:true, nachmittag:true }
+  ],
+  tage: {}   // 'JJJJ-MM-TT': { art, kommen, gehen, fruehstueck, nachmittag, mittagVon, mittagBis }
 };
 let daten = JSON.parse(localStorage.getItem(KEY) || 'null') || standard;
+daten.vorlagen = daten.vorlagen || standard.vorlagen;
+daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen);
 function speichern(){ localStorage.setItem(KEY, JSON.stringify(daten)); }
+function wendeDesignAn(){ document.body.classList.toggle('dunkel', !!daten.einstellungen.dunkelmodus); }
 
 // ---------- Hilfsfunktionen ----------
 const pad = n => String(n).padStart(2,'0');
@@ -101,7 +172,6 @@ function ostern(jahr){
 function plusTage(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 
 // ---------- Feiertage ----------
-// Baden-Württemberg (Deutschland)
 function feiertageBW(jahr){
   const o=ostern(jahr), f={};
   f[jahr+'-01-01']='Neujahr';
@@ -118,7 +188,6 @@ function feiertageBW(jahr){
   f[jahr+'-12-26']='2. Weihnachtstag';
   return f;
 }
-// Möhlin (Kanton Aargau, Schweiz)
 function feiertageMoehlin(jahr){
   const o=ostern(jahr), f={};
   f[jahr+'-01-01']='Neujahr';
@@ -155,12 +224,21 @@ function tagesart(datum){
   return feiertagFuer(datum) ? 'feiertag' : null;
 }
 function minutenAusUhrzeit(s){ if(!s) return null; const [h,m]=s.split(':').map(Number); return h*60+m; }
+function mittagMinuten(e){
+  if (!e || !e.mittagVon || !e.mittagBis) return 0;
+  return Math.max(0, minutenAusUhrzeit(e.mittagBis) - minutenAusUhrzeit(e.mittagVon));
+}
+function pausenGesamt(e){
+  if (!e) return 0;
+  let m = mittagMinuten(e);
+  if (e.fruehstueck) m += daten.einstellungen.fruehstueckMinuten;
+  if (e.nachmittag)  m += daten.einstellungen.nachmittagMinuten;
+  return m;
+}
 function istMinuten(datum){
   const e = daten.tage[datum];
   if (!e || !e.kommen || !e.gehen) return 0;
-  let m = minutenAusUhrzeit(e.gehen) - minutenAusUhrzeit(e.kommen);
-  if (e.fruehstueck) m -= daten.einstellungen.fruehstueckMinuten;
-  if (e.nachmittag)  m -= daten.einstellungen.nachmittagMinuten;
+  const m = minutenAusUhrzeit(e.gehen) - minutenAusUhrzeit(e.kommen) - pausenGesamt(e);
   return Math.max(0, m);
 }
 function sollMinutenTag(datum){
@@ -175,12 +253,81 @@ function fmt(min){
   const v = min<0?'-':''; min=Math.abs(Math.round(min));
   return v + Math.floor(min/60)+':'+pad(min%60)+' h';
 }
+function erfasst(datum){
+  const e = daten.tage[datum];
+  return !!(e && e.kommen && e.gehen);
+}
+
+// ---------- Laufender Überstundensaldo ----------
+function gesamtSaldo(){
+  const start = daten.einstellungen.startdatum;
+  if (!start) return null;
+  const bis = iso(plusTage(new Date(), -1));
+  let saldo = 0;
+  for (let d=new Date(start+'T12:00:00'); iso(d)<=bis; d=plusTage(d,1)){
+    const dt = iso(d);
+    if (erfasst(dt) || sollMinutenTag(dt) > 0) saldo += istMinuten(dt) - sollMinutenTag(dt);
+  }
+  return saldo;
+}
+
+// ---------- Vorlagen anwenden ----------
+function vorlageAnwenden(datum, v){
+  const alt = daten.tage[datum] || {};
+  daten.tage[datum] = {
+    art: v.art, kommen: v.kommen, gehen: v.gehen,
+    fruehstueck: !!v.fruehstueck, nachmittag: !!v.nachmittag,
+    mittagVon: alt.mittagVon || '', mittagBis: alt.mittagBis || ''
+  };
+  speichern();
+}
+
+// ---------- Urlaub und Auswertungen ----------
+// Urlaubstag zählt nur an Werktagen (Montag bis Freitag), die als Urlaub eingetragen sind
+function istUrlaubstag(datum){
+  const wt = new Date(datum+'T12:00:00').getDay();
+  return wt!==0 && wt!==6 && tagesart(datum)==='urlaub';
+}
+function auswertung(jahr, monat){   // monat = null: ganzes Jahr
+  const von = monat===null ? 0 : monat, bis = monat===null ? 11 : monat;
+  let soll=0, ist=0, urlaub=0, tageErfasst=0, dienstreise=0;
+  for(let m=von;m<=bis;m++){
+    const anzahl = new Date(jahr,m+1,0).getDate();
+    for(let t=1;t<=anzahl;t++){
+      const dt = jahr+'-'+pad(m+1)+'-'+pad(t);
+      soll += sollMinutenTag(dt); ist += istMinuten(dt);
+      if (istUrlaubstag(dt)) urlaub++;
+      if (erfasst(dt)) tageErfasst++;
+      if (tagesart(dt)==='dienstreise') dienstreise++;
+    }
+  }
+  return { soll, ist, urlaub, tageErfasst, dienstreise };
+}
+function urlaubsKonto(jahr){
+  const gesamt = Number(daten.einstellungen.urlaubstageProJahr)||0;
+  const genommen = auswertung(jahr,null).urlaub;
+  return { gesamt, genommen, rest: gesamt - genommen };
+}
 </script>
 
 <script>
 let anzeige = new Date(); anzeige.setDate(1);
+let heuteMonat = new Date(); heuteMonat.setDate(1);
+let gewaehlterTag = iso(new Date());
+let dashMonat = new Date(); dashMonat.setDate(1);
+let wochenStart = montagDerWoche(new Date());
+let ansicht = 'monat';
 const WOCHENTAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MONATE_KURZ = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+function montagDerWoche(d){ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
+function jetztUhrzeit(){ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function tagWechseln(delta){
+  const neu = plusTage(new Date(gewaehlterTag+'T12:00:00'), delta);
+  gewaehlterTag = iso(neu);
+  heuteMonat = new Date(neu); heuteMonat.setDate(1);
+  zeichneAlles();
+}
 
 // ---------- Navigation ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -191,10 +338,119 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   zeichneAlles();
 });
 
+// ---------- Hauptseite Heute: links Tagesbereich mit Tageswechsel ----------
+function zeichneHeuteLinks(){
+  const tag = gewaehlterTag;
+  const istHeute = tag === iso(new Date());
+  const e = daten.tage[tag] || {};
+  const s = daten.einstellungen;
+  const d = new Date(tag+'T12:00:00');
+  const tagText = WOCHENTAGE[(d.getDay()+6)%7]+', '+pad(d.getDate())+'. '+MONATE[d.getMonth()]+' '+d.getFullYear();
+  const f = feiertagFuer(tag);
+  const soll = sollMinutenTag(tag), ist = istMinuten(tag);
+  const artOptionen = '<option value="">(Art wählen)</option>' +
+    Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('');
+  document.getElementById('heuteLinks').innerHTML =
+    '<div class="monthbar"><button id="tagZurueck">‹</button><strong style="font-size:18px">'+(istHeute?'Heute':'Tag')+'</strong><button id="tagWeiter">›</button></div>' +
+    '<div class="heuteDatum">'+tagText+(f?' – '+f:'')+'</div>' +
+    (istHeute ? '' : '<button class="sekundaer" id="tagHeute" style="width:100%;margin-bottom:6px">Zurück zu heute</button>') +
+    '<label>Tagesart</label><select id="hArt">'+artOptionen+'</select>' +
+
+    '<div class="zeitKarte"><h4>Kommen</h4>' +
+      '<input type="time" id="hKommen" value="'+(e.kommen||'')+'">' +
+      '<button class="jetztBtn" id="hKommenJetzt">Jetzt eintragen</button></div>' +
+
+    '<div class="zeitKarte"><h4>Mittagspause</h4><div class="row">' +
+      '<div><label>Start</label><input type="time" id="hMittagVon" value="'+(e.mittagVon||'')+'"><button class="jetztBtn" id="hMittagVonJetzt">Jetzt</button></div>' +
+      '<div><label>Ende</label><input type="time" id="hMittagBis" value="'+(e.mittagBis||'')+'"><button class="jetztBtn" id="hMittagBisJetzt">Jetzt</button></div>' +
+      '</div><p style="font-size:13px;color:var(--muted);margin:8px 0 0">Dauer: '+(mittagMinuten(e)?mittagMinuten(e)+' Min.':'—')+'</p></div>' +
+
+    '<div class="zeitKarte"><h4>Gehen</h4>' +
+      '<input type="time" id="hGehen" value="'+(e.gehen||'')+'">' +
+      '<button class="jetztBtn" id="hGehenJetzt">Jetzt eintragen</button></div>' +
+
+    '<div class="zeitKarte"><h4>Kleine Pausen</h4>' +
+      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
+      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label></div>' +
+
+    '<div class="zeitKarte" style="background:var(--leise)"><h4>'+(istHeute?'Heute':'Dieser Tag')+'</h4>' +
+      '<div style="font-size:14px">Pausen gesamt: '+pausenGesamt(e)+' Min.<br>Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Plus/Minus: <b class="'+(ist-soll>=0?'plus':'minus')+'">'+((ist||e.kommen)?fmt(ist-soll):'—')+'</b></div></div>' +
+
+    '<button class="primary" id="hSpeichern">Speichern</button>';
+
+  document.getElementById('tagZurueck').onclick = () => tagWechseln(-1);
+  document.getElementById('tagWeiter').onclick  = () => tagWechseln(1);
+  if (!istHeute) document.getElementById('tagHeute').onclick = () => {
+    gewaehlterTag = iso(new Date()); heuteMonat = new Date(); heuteMonat.setDate(1); zeichneAlles();
+  };
+  const setze = (id, feld) => document.getElementById(id).onclick = () => {
+    document.getElementById(feld).value = jetztUhrzeit();
+  };
+  setze('hKommenJetzt','hKommen'); setze('hGehenJetzt','hGehen');
+  setze('hMittagVonJetzt','hMittagVon'); setze('hMittagBisJetzt','hMittagBis');
+
+  document.getElementById('hSpeichern').onclick = () => {
+    const alt = daten.tage[tag] || {};
+    daten.tage[tag] = Object.assign({}, alt, {
+      art: document.getElementById('hArt').value,
+      kommen: document.getElementById('hKommen').value,
+      gehen: document.getElementById('hGehen').value,
+      mittagVon: document.getElementById('hMittagVon').value,
+      mittagBis: document.getElementById('hMittagBis').value,
+      fruehstueck: document.getElementById('hFr').checked,
+      nachmittag: document.getElementById('hNa').checked
+    });
+    speichern(); zeichneAlles();
+  };
+}
+
+// ---------- Hauptseite Heute: rechts Monatstabelle ----------
+function zeichneHeuteTabelle(){
+  const jahr = heuteMonat.getFullYear(), monat = heuteMonat.getMonth();
+  document.getElementById('hMonatsname').textContent = MONATE[monat]+' '+jahr;
+  const anzahl = new Date(jahr,monat+1,0).getDate();
+  const heute = iso(new Date());
+  let sollSumme=0, istSumme=0;
+  let html = '<table class="tabelle"><thead><tr><th></th><th>Tag</th><th>Art</th><th>Von</th><th>Bis</th><th>Pause</th><th>Soll</th><th>Ist</th><th>+/−</th></tr></thead><tbody>';
+  for(let t=1;t<=anzahl;t++){
+    const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
+    const wt = new Date(datum+'T12:00:00').getDay();
+    const art = tagesart(datum);
+    const e = daten.tage[datum] || {};
+    const soll = sollMinutenTag(datum), ist = istMinuten(datum);
+    const fertig = erfasst(datum);
+    if ((wt===0 || wt===6) && !art && !fertig) continue;
+    sollSumme += soll; istSumme += ist;
+    const diff = ist - soll;
+    const zeigeDiff = fertig || soll>0;
+    const pause = pausenGesamt(e);
+    html += '<tr class="klick '+(datum===heute?'heuteZeile':'')+'" data-d="'+datum+'">' +
+      '<td>'+(fertig?'<span class="punkt"></span>':'')+'</td>' +
+      '<td>'+WOCHENTAGE[(wt+6)%7]+' '+pad(t)+'.</td>' +
+      '<td>'+(art?TAGESARTEN[art]:'')+'</td>' +
+      '<td>'+(e.kommen||'')+'</td><td>'+(e.gehen||'')+'</td>' +
+      '<td>'+(pause?pause+"'":'')+'</td>' +
+      '<td>'+(soll?fmt(soll).replace(' h',''):'')+'</td>' +
+      '<td>'+(ist?fmt(ist).replace(' h',''):'')+'</td>' +
+      '<td class="'+(diff>=0?'plus':'minus')+'">'+(zeigeDiff?(diff>0?'+':'')+fmt(diff).replace(' h',''):'')+'</td></tr>';
+  }
+  const gd = istSumme - sollSumme;
+  html += '</tbody><tfoot><tr><td></td><td colspan="5"><b>Summe</b></td><td><b>'+fmt(sollSumme).replace(' h','')+'</b></td><td><b>'+fmt(istSumme).replace(' h','')+'</b></td>' +
+    '<td class="'+(gd>=0?'plus':'minus')+'"><b>'+(gd>0?'+':'')+fmt(gd).replace(' h','')+'</b></td></tr></tfoot></table>' +
+    '<p style="font-size:12px;color:var(--muted)"><span class="punkt"></span> = Zeiten erfasst. Zeile antippen wählt den Tag links aus.</p>';
+  document.getElementById('heuteTabelle').innerHTML = html;
+  document.querySelectorAll('#heuteTabelle tr.klick').forEach(z => z.onclick = () => {
+    gewaehlterTag = z.dataset.d; zeichneAlles(); window.scrollTo(0,0);
+  });
+}
+document.getElementById('hZurueck').onclick = () => { heuteMonat.setMonth(heuteMonat.getMonth()-1); zeichneHeuteTabelle(); };
+document.getElementById('hWeiter').onclick  = () => { heuteMonat.setMonth(heuteMonat.getMonth()+1); zeichneHeuteTabelle(); };
+
 // ---------- Feiertags-Dropdown mit Mehrfachauswahl ----------
 function zeichneFeiertagsMenu(){
   const box = document.getElementById('feiertagsMenu');
-  box.innerHTML = '<details><summary style="font-size:16px;padding:6px 0">Kalender wählen</summary>' +
+  const offen = box.querySelector('details') && box.querySelector('details').open;
+  box.innerHTML = '<details'+(offen?' open':'')+'><summary style="font-size:16px;padding:6px 0">Kalender wählen</summary>' +
     Object.keys(KALENDER).map(k =>
       '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px">' +
       '<input type="checkbox" data-k="'+k+'" '+(daten.einstellungen.kalender[k]?'checked':'')+'> '+KALENDER[k].name+'</label>'
@@ -205,8 +461,31 @@ function zeichneFeiertagsMenu(){
   });
 }
 
-// ---------- Monatskalender ----------
-function zeichneKalender(){
+// ---------- Schnellauswahl ----------
+function zeichneSchnellLeiste(){
+  const s = daten.einstellungen;
+  const farben = { buero:'#d6e9ff', homeoffice:'#d9f5dd', frei:'#ececf0', urlaub:'#fff0c9', dienstreise:'#ead9ff' };
+  document.getElementById('schnellLeiste').innerHTML =
+    '<span style="font-size:13px;color:var(--muted);width:100%">Schnell setzen, dann auf einen Tag tippen:</span>' +
+    Object.keys(farben).map(k =>
+      '<button data-art="'+k+'" style="background:'+farben[k]+';color:#1c1c1e'+(s.schnellart===k?';outline:2px solid #0a84ff':'')+'">'+TAGESARTEN[k]+'</button>'
+    ).join('') +
+    '<button data-art="menue" style="background:var(--feld);border:1px solid var(--line)'+(s.schnellart==='menue'?';outline:2px solid #0a84ff':'')+'">Menü öffnen</button>';
+  document.querySelectorAll('#schnellLeiste button').forEach(b => b.onclick = () => {
+    s.schnellart = b.dataset.art; speichern(); zeichneSchnellLeiste();
+  });
+}
+function tagGetippt(datum){
+  const art = daten.einstellungen.schnellart;
+  if (art === 'menue') { oeffneTag(datum); return; }
+  const e = daten.tage[datum] || {};
+  if (e.art === art) { delete e.art; daten.tage[datum] = e; }
+  else { e.art = art; daten.tage[datum] = e; }
+  speichern(); zeichneAlles();
+}
+
+// ---------- Monatsansicht ----------
+function zeichneMonat(){
   document.getElementById('monatsname').textContent = MONATE[anzeige.getMonth()]+' '+anzeige.getFullYear();
   document.getElementById('kopfzeile').innerHTML = WOCHENTAGE.map(w=>'<div class="dow">'+w+'</div>').join('');
   const jahr=anzeige.getFullYear(), monat=anzeige.getMonth();
@@ -218,68 +497,196 @@ function zeichneKalender(){
   for(let t=1;t<=anzahl;t++){
     const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
     const art = tagesart(datum);
-    const name = feiertagFuer(datum);
     html += '<button class="day '+(art?'t-'+art:'')+(datum===heute?' heute':'')+'" data-d="'+datum+'">'+t+
             '<small>'+(art?TAGESARTEN[art]:'')+'</small></button>';
   }
   document.getElementById('tage').innerHTML = html;
-  document.querySelectorAll('#tage .day').forEach(b => b.onclick = () => oeffneTag(b.dataset.d));
+  document.querySelectorAll('#tage .day').forEach(b => {
+    b.onclick = () => tagGetippt(b.dataset.d);
+    let timer; b.ontouchstart = () => { timer = setTimeout(() => oeffneTag(b.dataset.d), 600); };
+    b.ontouchend = b.ontouchmove = () => clearTimeout(timer);
+  });
 }
-document.getElementById('zurueck').onclick = () => { anzeige.setMonth(anzeige.getMonth()-1); zeichneKalender(); };
-document.getElementById('weiter').onclick  = () => { anzeige.setMonth(anzeige.getMonth()+1); zeichneKalender(); };
 
-// ---------- Tag bearbeiten ----------
+// ---------- Wochenansicht ----------
+function zeichneWoche(){
+  const ende = plusTage(wochenStart,6);
+  document.getElementById('monatsname').textContent =
+    'Woche '+iso(wochenStart).split('-').reverse().slice(0,2).join('.')+' – '+iso(ende).split('-').reverse().slice(0,2).join('.')+'.';
+  const heute = iso(new Date());
+  let html = '', sollW=0, istW=0;
+  for(let i=0;i<7;i++){
+    const datum = iso(plusTage(wochenStart,i));
+    const art = tagesart(datum), name = feiertagFuer(datum);
+    const e = daten.tage[datum] || {};
+    sollW += sollMinutenTag(datum); istW += istMinuten(datum);
+    html += '<div class="wochenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'"'+(datum===heute?' style="outline:2px solid #0a84ff"':'')+'>' +
+      '<div class="tag">'+WOCHENTAGE[i]+'<br><span style="font-weight:400;font-size:12px">'+datum.slice(8)+'.</span></div>' +
+      '<div class="info">'+(art?TAGESARTEN[art]:'—')+(name?' ('+name+')':'')+
+        (e.kommen&&e.gehen?'<br>'+e.kommen+' – '+e.gehen:'')+'</div>' +
+      '<div class="zeit">'+(istMinuten(datum)?fmt(istMinuten(datum)):'')+'</div></div>';
+  }
+  html += '<p style="font-size:14px">Woche: Soll '+fmt(sollW)+', Ist '+fmt(istW)+', Saldo <b>'+fmt(istW-sollW)+'</b></p>';
+  document.getElementById('ansichtWoche').innerHTML = html;
+  document.querySelectorAll('#ansichtWoche .wochenzeile').forEach(z => z.onclick = () => tagGetippt(z.dataset.d));
+}
+
+// ---------- Listenansicht ----------
+function zeichneListe(){
+  const jahr=anzeige.getFullYear(), monat=anzeige.getMonth();
+  document.getElementById('monatsname').textContent = MONATE[monat]+' '+jahr;
+  const anzahl = new Date(jahr,monat+1,0).getDate();
+  let html = '<div class="listenzeile kopf"><div>Tag</div><div>Art</div><div>Von</div><div>Bis</div><div>Dauer</div><div>+/−</div></div>';
+  let sollSumme=0, istSumme=0;
+  for(let t=1;t<=anzahl;t++){
+    const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
+    const wt = new Date(datum+'T12:00:00').getDay();
+    const art = tagesart(datum);
+    const e = daten.tage[datum] || {};
+    const soll = sollMinutenTag(datum), ist = istMinuten(datum);
+    const hatZeit = e.kommen && e.gehen;
+    if (wt===0 || wt===6) { if (!art && !hatZeit) continue; }
+    sollSumme += soll; istSumme += ist;
+    const diff = ist - soll;
+    const diffText = (hatZeit || soll>0) ? (diff>0?'+':'')+fmt(diff).replace(' h','') : '';
+    const klasse = diff>0 ? 'plus' : (diff<0 && (hatZeit||soll>0) ? 'minus' : '');
+    html += '<div class="listenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'">' +
+      '<div>'+WOCHENTAGE[(wt+6)%7]+' '+pad(t)+'.</div>' +
+      '<div>'+(art?TAGESARTEN[art]:'')+'</div>' +
+      '<div>'+(e.kommen||'')+'</div><div>'+(e.gehen||'')+'</div>' +
+      '<div>'+(ist?fmt(ist).replace(' h',''):'')+'</div>' +
+      '<div class="'+klasse+'">'+diffText+'</div></div>';
+  }
+  const gd = istSumme - sollSumme;
+  html += '<p style="font-size:14px">Monat: Soll '+fmt(sollSumme)+', Ist '+fmt(istSumme)+', Saldo <b class="'+(gd>=0?'plus':'minus')+'">'+fmt(gd)+'</b></p>';
+  document.getElementById('ansichtListe').innerHTML = html;
+  document.querySelectorAll('#ansichtListe .listenzeile[data-d]').forEach(z => z.onclick = () => oeffneTag(z.dataset.d));
+}
+
+// ---------- Umschalter ----------
+function zeichneKalender(){
+  document.getElementById('ansichtMonat').style.display = ansicht==='monat' ? 'block':'none';
+  document.getElementById('ansichtWoche').style.display = ansicht==='woche' ? 'block':'none';
+  document.getElementById('ansichtListe').style.display = ansicht==='liste' ? 'block':'none';
+  document.getElementById('btnMonat').classList.toggle('an', ansicht==='monat');
+  document.getElementById('btnWoche').classList.toggle('an', ansicht==='woche');
+  document.getElementById('btnListe').classList.toggle('an', ansicht==='liste');
+  if (ansicht==='monat') zeichneMonat();
+  else if (ansicht==='woche') zeichneWoche();
+  else zeichneListe();
+}
+document.getElementById('btnMonat').onclick = () => { ansicht='monat'; zeichneKalender(); };
+document.getElementById('btnWoche').onclick = () => { ansicht='woche'; zeichneKalender(); };
+document.getElementById('btnListe').onclick = () => { ansicht='liste'; zeichneKalender(); };
+document.getElementById('zurueck').onclick = () => {
+  if (ansicht==='woche') wochenStart = plusTage(wochenStart,-7); else anzeige.setMonth(anzeige.getMonth()-1);
+  zeichneKalender();
+};
+document.getElementById('weiter').onclick = () => {
+  if (ansicht==='woche') wochenStart = plusTage(wochenStart,7); else anzeige.setMonth(anzeige.getMonth()+1);
+  zeichneKalender();
+};
+
+// ---------- Tag bearbeiten (mit Vorlagen und Mittagspause) ----------
 function oeffneTag(datum){
   const e = daten.tage[datum] || {};
   const f = feiertagFuer(datum);
   const s = daten.einstellungen;
   document.getElementById('tagSheet').innerHTML =
     '<h3>'+datum.split('-').reverse().join('.')+(f?' – '+f:'')+'</h3>' +
+    '<label>Vorlage anwenden</label><div class="schnell">' +
+      daten.vorlagen.map((v,i)=>'<button class="sekundaer" data-v="'+i+'">'+v.name+'</button>').join('') + '</div>' +
     '<label>Tagesart</label><select id="fArt"><option value="">(automatisch / leer)</option>' +
       Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('') + '</select>' +
     '<div class="row"><div><label>Kommen</label><input type="time" id="fKommen" value="'+(e.kommen||'')+'"></div>' +
     '<div><label>Gehen</label><input type="time" id="fGehen" value="'+(e.gehen||'')+'"></div></div>' +
+    '<div class="row"><div><label>Mittagspause Start</label><input type="time" id="fMVon" value="'+(e.mittagVon||'')+'"></div>' +
+    '<div><label>Mittagspause Ende</label><input type="time" id="fMBis" value="'+(e.mittagBis||'')+'"></div></div>' +
     '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
     '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label>' +
     '<button class="primary" id="fSpeichern">Speichern</button>' +
+    '<button class="sekundaer" id="fAlsVorlage" style="width:100%;margin-top:8px">Als neue Vorlage speichern</button>' +
     '<button class="primary" id="fLoeschen" style="background:#ff453a">Eintrag löschen</button>';
   document.getElementById('tagModal').classList.add('open');
-  document.getElementById('fSpeichern').onclick = () => {
-    daten.tage[datum] = {
-      art: document.getElementById('fArt').value,
-      kommen: document.getElementById('fKommen').value,
-      gehen: document.getElementById('fGehen').value,
-      fruehstueck: document.getElementById('fFr').checked,
-      nachmittag: document.getElementById('fNa').checked
-    };
-    speichern(); schliesseTag(); zeichneAlles();
+  document.querySelectorAll('#tagSheet [data-v]').forEach(b => b.onclick = () => {
+    vorlageAnwenden(datum, daten.vorlagen[b.dataset.v]); schliesseTag(); zeichneAlles();
+  });
+  const lies = () => ({
+    art: document.getElementById('fArt').value,
+    kommen: document.getElementById('fKommen').value,
+    gehen: document.getElementById('fGehen').value,
+    mittagVon: document.getElementById('fMVon').value,
+    mittagBis: document.getElementById('fMBis').value,
+    fruehstueck: document.getElementById('fFr').checked,
+    nachmittag: document.getElementById('fNa').checked
+  });
+  document.getElementById('fSpeichern').onclick = () => { daten.tage[datum] = lies(); speichern(); schliesseTag(); zeichneAlles(); };
+  document.getElementById('fAlsVorlage').onclick = () => {
+    const name = prompt('Name der Vorlage:'); if(!name) return;
+    daten.vorlagen.push(Object.assign({name:name}, lies())); speichern(); schliesseTag(); zeichneAlles();
   };
   document.getElementById('fLoeschen').onclick = () => { delete daten.tage[datum]; speichern(); schliesseTag(); zeichneAlles(); };
 }
 function schliesseTag(){ document.getElementById('tagModal').classList.remove('open'); }
 document.getElementById('tagModal').onclick = e => { if(e.target.id==='tagModal') schliesseTag(); };
 
-// ---------- Dashboard: Soll-Ist-Abgleich ----------
-function montagDerWoche(d){ const x=new Date(d); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
-function zeichneDashboard(){
-  const heute = new Date();
-  const mo = montagDerWoche(heute);
-  let sollW=0, istW=0;
-  for(let i=0;i<7;i++){ const dt=iso(plusTage(mo,i)); sollW+=sollMinutenTag(dt); istW+=istMinuten(dt); }
-  const jahr=heute.getFullYear(), monat=heute.getMonth();
-  let sollM=0, istM=0, zaehler={};
-  const anzahl=new Date(jahr,monat+1,0).getDate();
-  for(let t=1;t<=anzahl;t++){
-    const dt=jahr+'-'+pad(monat+1)+'-'+pad(t);
-    sollM+=sollMinutenTag(dt); istM+=istMinuten(dt);
-    const a=tagesart(dt); if(a) zaehler[a]=(zaehler[a]||0)+1;
+// ---------- Balkendiagramm: Soll und Ist pro Monat ----------
+function diagrammJahr(jahr){
+  const werte = [];
+  for(let m=0;m<12;m++){ const a = auswertung(jahr,m); werte.push({ soll:a.soll/60, ist:a.ist/60 }); }
+  const max = Math.max(10, ...werte.map(w=>Math.max(w.soll,w.ist)));
+  const B=320, H=170, links=28, unten=22, oben=8;
+  const nutz = H-unten-oben, breite=(B-links)/12;
+  let svg = '<svg viewBox="0 0 '+B+' '+H+'" style="width:100%;height:auto">';
+  for(let i=0;i<=4;i++){
+    const y = oben + nutz - nutz*i/4;
+    svg += '<line x1="'+links+'" x2="'+B+'" y1="'+y+'" y2="'+y+'" stroke="#8e8e93" stroke-opacity="0.3"/>' +
+           '<text x="'+(links-4)+'" y="'+(y+3)+'" font-size="8" fill="#8e8e93" text-anchor="end">'+Math.round(max*i/4)+'</text>';
   }
-  const zeile = (titel,soll,ist) => '<div class="card"><strong>'+titel+'</strong>' +
-    '<p>Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Saldo: <b>'+fmt(ist-soll)+'</b></p></div>';
+  werte.forEach((w,m)=>{
+    const x = links + m*breite + breite*0.12, bw = breite*0.36;
+    const hs = nutz*w.soll/max, hi = nutz*w.ist/max;
+    svg += '<rect x="'+x+'" y="'+(oben+nutz-hs)+'" width="'+bw+'" height="'+hs+'" fill="#8e8e93" fill-opacity="0.6"/>' +
+           '<rect x="'+(x+bw+1)+'" y="'+(oben+nutz-hi)+'" width="'+bw+'" height="'+hi+'" fill="#0a84ff"/>' +
+           '<text x="'+(x+bw)+'" y="'+(H-8)+'" font-size="8" fill="#8e8e93" text-anchor="middle">'+MONATE_KURZ[m]+'</text>';
+  });
+  svg += '</svg>';
+  return '<div class="legende"><span><i style="background:#8e8e93"></i>Soll (Stunden)</span><span><i style="background:#0a84ff"></i>Ist (Stunden)</span></div>' + svg;
+}
+
+// ---------- Dashboard mit Monats- und Jahresübersicht ----------
+function kennzahlKarte(a){
+  const diff = a.ist - a.soll;
+  return '<div class="kennzahlen">' +
+    '<div class="kennzahl"><span>Soll</span><b>'+fmt(a.soll)+'</b></div>' +
+    '<div class="kennzahl"><span>Ist (Gesamtzeit)</span><b>'+fmt(a.ist)+'</b></div>' +
+    '<div class="kennzahl"><span>Plus/Minus</span><b class="'+(diff>=0?'plus':'minus')+'">'+(diff>0?'+':'')+fmt(diff)+'</b></div>' +
+    '<div class="kennzahl"><span>Urlaubstage</span><b>'+a.urlaub+'</b></div>' +
+    '<div class="kennzahl"><span>Erfasste Tage</span><b>'+a.tageErfasst+'</b></div>' +
+    '<div class="kennzahl"><span>Dienstreisetage</span><b>'+a.dienstreise+'</b></div></div>';
+}
+function zeichneDashboard(){
+  const jahr = dashMonat.getFullYear(), monat = dashMonat.getMonth();
+  const m = auswertung(jahr, monat), j = auswertung(jahr, null), u = urlaubsKonto(jahr);
+  const gs = gesamtSaldo();
+  const prozent = u.gesamt>0 ? Math.min(100, Math.round(u.genommen/u.gesamt*100)) : 0;
   document.getElementById('seite-dashboard').innerHTML =
-    zeile('Diese Woche',sollW,istW) + zeile(MONATE[monat]+' '+jahr,sollM,istM) +
-    '<div class="card"><strong>Tage im Monat</strong><p>' +
-    (Object.keys(TAGESARTEN).map(k=>TAGESARTEN[k]+': '+(zaehler[k]||0)).join('<br>')) + '</p></div>';
+    '<div class="card"><div class="monthbar"><button id="dZurueck">‹</button><strong>'+MONATE[monat]+' '+jahr+'</strong><button id="dWeiter">›</button></div></div>' +
+    '<div class="card"><strong>Monatsübersicht</strong>'+kennzahlKarte(m)+'</div>' +
+    '<div class="card"><strong>Jahresübersicht '+jahr+'</strong>'+kennzahlKarte(j)+'</div>' +
+    '<div class="card"><strong>Urlaubskonto '+jahr+'</strong>' +
+      '<div class="kennzahlen">' +
+        '<div class="kennzahl"><span>Kontingent</span><b>'+u.gesamt+'</b></div>' +
+        '<div class="kennzahl"><span>Genommen</span><b>'+u.genommen+'</b></div>' +
+        '<div class="kennzahl"><span>Resturlaub</span><b class="'+(u.rest>=0?'plus':'minus')+'">'+u.rest+'</b></div>' +
+        '<div class="kennzahl"><span>Genommen im Monat</span><b>'+m.urlaub+'</b></div></div>' +
+      '<div class="balken"><div style="width:'+prozent+'%"></div></div>' +
+      '<p style="font-size:12px;color:var(--muted)">Gezählt werden Urlaubstage von Montag bis Freitag. Das Kontingent stellst du unter Einstellungen ein.</p></div>' +
+    '<div class="card"><strong>Überstundensaldo gesamt</strong><p>' +
+      (gs===null ? 'Bitte unter Einstellungen ein Startdatum setzen.' : 'Seit '+daten.einstellungen.startdatum.split('-').reverse().join('.')+': <b>'+fmt(gs)+'</b> (bis gestern)') + '</p></div>' +
+    '<div class="card"><strong>Soll und Ist pro Monat '+jahr+'</strong>'+diagrammJahr(jahr)+'</div>';
+  document.getElementById('dZurueck').onclick = () => { dashMonat.setMonth(dashMonat.getMonth()-1); zeichneDashboard(); };
+  document.getElementById('dWeiter').onclick  = () => { dashMonat.setMonth(dashMonat.getMonth()+1); zeichneDashboard(); };
 }
 
 // ---------- Einstellungen und Export ----------
@@ -290,17 +697,29 @@ function zeichneEinstellungen(){
     '<label>Vorarbeit pro Arbeitstag für Brückentage (Minuten)</label><input type="number" id="eVor" value="'+s.vorarbeitMinuten+'">' +
     '<label>Frühstückspause (Minuten)</label><input type="number" id="eFr" value="'+s.fruehstueckMinuten+'">' +
     '<label>Nachmittagspause (Minuten)</label><input type="number" id="eNa" value="'+s.nachmittagMinuten+'">' +
+    '<label>Urlaubskontingent pro Jahr (Tage)</label><input type="number" step="0.5" id="eUrlaub" value="'+s.urlaubstageProJahr+'">' +
+    '<label>Startdatum für den Überstundensaldo</label><input type="date" id="eStart" value="'+s.startdatum+'">' +
+    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px;margin-top:14px"><input type="checkbox" id="eDunkel" '+(s.dunkelmodus?'checked':'')+'> Dunkelmodus</label>' +
     '<button class="primary" id="eSpeichern">Einstellungen speichern</button></div>' +
+    '<div class="card"><strong>Vorlagen</strong>' +
+      daten.vorlagen.map((v,i)=>'<p>'+v.name+' ('+v.kommen+' – '+v.gehen+') <button class="sekundaer" data-del="'+i+'">Löschen</button></p>').join('') + '</div>' +
     '<div class="card"><button class="primary" id="exCsv">Export als CSV (Excel)</button>' +
     '<button class="primary" id="exSicherung">Sicherung exportieren</button>' +
     '<label>Sicherung wiederherstellen</label><input type="file" id="imSicherung" accept=".json"></div>';
+  document.getElementById('eDunkel').onchange = e => { s.dunkelmodus = e.target.checked; speichern(); wendeDesignAn(); };
   document.getElementById('eSpeichern').onclick = () => {
     s.wochenSollStunden = Number(document.getElementById('eWoche').value)||0;
     s.vorarbeitMinuten  = Number(document.getElementById('eVor').value)||0;
     s.fruehstueckMinuten= Number(document.getElementById('eFr').value)||0;
     s.nachmittagMinuten = Number(document.getElementById('eNa').value)||0;
-    speichern(); zeichneAlles(); alert('Gespeichert');
+    s.urlaubstageProJahr= Number(document.getElementById('eUrlaub').value)||0;
+    s.startdatum        = document.getElementById('eStart').value;
+    s.dunkelmodus       = document.getElementById('eDunkel').checked;
+    speichern(); wendeDesignAn(); zeichneAlles(); alert('Gespeichert');
   };
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    daten.vorlagen.splice(Number(b.dataset.del),1); speichern(); zeichneEinstellungen();
+  });
   document.getElementById('exCsv').onclick = exportCsv;
   document.getElementById('exSicherung').onclick = exportSicherung;
   document.getElementById('imSicherung').onchange = importSicherung;
@@ -311,10 +730,10 @@ function download(name, inhalt, typ){
   a.download=name; a.click();
 }
 function exportCsv(){
-  const zeilen=['Datum;Tagesart;Kommen;Gehen;Fruehstueck;Nachmittag;Ist_Minuten;Soll_Minuten'];
+  const zeilen=['Datum;Tagesart;Kommen;Gehen;Mittag_Von;Mittag_Bis;Fruehstueck;Nachmittag;Pausen_Gesamt_Min;Ist_Minuten;Soll_Minuten'];
   Object.keys(daten.tage).sort().forEach(d=>{
     const e=daten.tage[d];
-    zeilen.push([d,TAGESARTEN[tagesart(d)]||'',e.kommen||'',e.gehen||'',e.fruehstueck?'ja':'nein',e.nachmittag?'ja':'nein',istMinuten(d),sollMinutenTag(d)].join(';'));
+    zeilen.push([d,TAGESARTEN[tagesart(d)]||'',e.kommen||'',e.gehen||'',e.mittagVon||'',e.mittagBis||'',e.fruehstueck?'ja':'nein',e.nachmittag?'ja':'nein',pausenGesamt(e),istMinuten(d),sollMinutenTag(d)].join(';'));
   });
   download('anwesenheit.csv','\ufeff'+zeilen.join('\n'),'text/csv;charset=utf-8');
 }
@@ -322,12 +741,17 @@ function exportSicherung(){ download('planer-sicherung.json',JSON.stringify(date
 function importSicherung(ev){
   const datei=ev.target.files[0]; if(!datei) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ daten=JSON.parse(r.result); speichern(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
+  r.onload=()=>{ try{ daten=JSON.parse(r.result); speichern(); wendeDesignAn(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
   r.readAsText(datei);
 }
 
 // ---------- Start ----------
-function zeichneAlles(){ zeichneFeiertagsMenu(); zeichneKalender(); zeichneDashboard(); zeichneEinstellungen(); }
+function zeichneAlles(){
+  zeichneHeuteLinks(); zeichneHeuteTabelle();
+  zeichneFeiertagsMenu(); zeichneSchnellLeiste(); zeichneKalender();
+  zeichneDashboard(); zeichneEinstellungen();
+}
+wendeDesignAn();
 zeichneAlles();
 </script>
 </body>

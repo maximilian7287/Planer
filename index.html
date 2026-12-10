@@ -84,7 +84,6 @@
 </nav>
 
 <div class="modal" id="tagModal"><div class="sheet" id="tagSheet"></div></div>
-Teil 2-2: Daten, Feiertage, Vorlagen und Saldo
 <script>
 // ---------- Speicher (nur auf dem iPhone, im Browser) ----------
 const KEY = 'anwesenheitsplaner_v1';
@@ -226,7 +225,6 @@ function vorlageAnwenden(datum, v){
   speichern();
 }
 </script>
-Teil 2-3: Oberfläche, Wochenansicht, Schnellauswahl, Dashboard und Export
 <script>
 let anzeige = new Date(); anzeige.setDate(1);
 let wochenStart = montagDerWoche(new Date());
@@ -469,88 +467,3 @@ zeichneAlles();
 </script>
 </body>
 </html>
-Benutzung der Version 2
-Die drei Teile 2-1, 2-2 und 2-3 in dieser Reihenfolge in eine Datei kopieren, die index.html heißt
-Im Kalender oben eine Tagesart wählen und dann auf Tage tippen, ein zweiter Tipp nimmt die Art wieder weg
-Ein langer Druck auf einen Tag öffnet das Menü mit Zeiten, Pausen und Vorlagen, bei "Menü öffnen" genügt ein normaler Tipp
-Unter Einstellungen das Startdatum für den Überstundensaldo setzen, sonst bleibt der Gesamtsaldo leer
-Erweiterung: Standort mit Kommen- und Gehen-Knopf
-Diese Erweiterung wird an Version 2 angehängt. Sie besteht aus zwei Änderungen. Erstens kommt der Block unten direkt vor die letzte Zeile zeichneAlles(); am Ende von Teil 2-3, also vor den Abschnitt mit der Überschrift Start. Zweitens wird im Standardobjekt standard.einstellungen in Teil 2-2 hinter schnellart: 'buero', die Zeile orte: { buero:null, zuhause:null, radius:300 }, ergänzt.
-Teil 3-1: Standortlogik und Aufruf per Adresse
-// ---------- Standort: Kommen und Gehen per Adresse ----------
-// Aufruf: index.html?aktion=kommen  oder  index.html?aktion=gehen
-function entfernungMeter(a, b){
-  const R = 6371000, rad = x => x*Math.PI/180;
-  const dLat = rad(b.lat-a.lat), dLon = rad(b.lon-a.lon);
-  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
-  return 2*R*Math.asin(Math.sqrt(h));
-}
-function holeStandort(){
-  return new Promise((ok, fehler) => {
-    if (!navigator.geolocation) { fehler(new Error('Kein Standort verfügbar')); return; }
-    navigator.geolocation.getCurrentPosition(
-      p => ok({ lat:p.coords.latitude, lon:p.coords.longitude }),
-      e => fehler(e),
-      { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
-    );
-  });
-}
-function jetztUhrzeit(){ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
-
-async function standortSpeichern(welcher){
-  try {
-    const pos = await holeStandort();
-    daten.einstellungen.orte[welcher] = pos;
-    speichern(); zeichneAlles();
-    alert('Standort für '+(welcher==='buero'?'Büro':'Zuhause')+' gespeichert');
-  } catch(x) { alert('Standort nicht verfügbar. Bitte in den iPhone-Einstellungen für Safari den Standortzugriff erlauben.'); }
-}
-
-async function aktionKommenGehen(aktion){
-  const orte = daten.einstellungen.orte;
-  const heute = iso(new Date());
-  const e = daten.tage[heute] || {};
-  let pos = null;
-  try { pos = await holeStandort(); } catch(x) { pos = null; }
-
-  if (aktion === 'kommen') {
-    let art = e.art || 'buero';
-    let hinweis = '';
-    if (pos && orte.buero && entfernungMeter(pos, orte.buero) <= orte.radius) { art = 'buero'; hinweis = 'Am Büro erkannt.'; }
-    else if (pos && orte.zuhause && entfernungMeter(pos, orte.zuhause) <= orte.radius) { art = 'homeoffice'; hinweis = 'Zuhause erkannt.'; }
-    else if (!pos) { hinweis = 'Standort nicht verfügbar, Art bitte prüfen.'; }
-    else { hinweis = 'Weder Büro noch Zuhause erkannt, Art bitte prüfen.'; }
-    e.art = art; e.kommen = jetztUhrzeit();
-    daten.tage[heute] = e;
-    speichern(); zeichneAlles();
-    alert('Kommen eingetragen: '+e.kommen+' ('+TAGESARTEN[art]+'). '+hinweis);
-  }
-  if (aktion === 'gehen') {
-    if (!e.kommen) { alert('Heute ist noch keine Kommen-Zeit eingetragen.'); return; }
-    e.gehen = jetztUhrzeit();
-    daten.tage[heute] = e;
-    speichern(); zeichneAlles();
-    alert('Gehen eingetragen: '+e.gehen+'. Ist-Zeit heute: '+fmt(istMinuten(heute)));
-  }
-}
-
-// Beim Start prüfen, ob eine Aktion in der Adresse steht
-(function(){
-  const aktion = new URLSearchParams(location.search).get('aktion');
-  if (aktion === 'kommen' || aktion === 'gehen') {
-    aktionKommenGehen(aktion).then(() => history.replaceState(null, '', location.pathname));
-  }
-})();
-Teil 3-2: Orte festlegen in den Einstellungen
-In der Funktion zeichneEinstellungen in Teil 2-3 wird direkt vor der Zeile mit '<div class="card"><strong>Vorlagen</strong>' dieser Block als weiteres Element der Zeichenkette eingefügt:
-    '<div class="card"><strong>Orte</strong>' +
-    '<p style="font-size:13px;color:#8e8e93">Stell dich an den Ort und tippe auf den passenden Knopf.</p>' +
-    '<p>Büro: '+(s.orte.buero?'gespeichert':'nicht gesetzt')+'</p>' +
-    '<button class="sekundaer" id="ortBuero" style="width:100%">Büro-Standort jetzt speichern</button>' +
-    '<p>Zuhause: '+(s.orte.zuhause?'gespeichert':'nicht gesetzt')+'</p>' +
-    '<button class="sekundaer" id="ortZuhause" style="width:100%">Zuhause-Standort jetzt speichern</button>' +
-    '<label>Erkennungsradius (Meter)</label><input type="number" id="eRadius" value="'+s.orte.radius+'"></div>' +
-Außerdem kommen in derselben Funktion nach der Zeile document.getElementById('exCsv').onclick = exportCsv; diese drei Zeilen hinzu:
-  document.getElementById('ortBuero').onclick = () => standortSpeichern('buero');
-  document.getElementById('ortZuhause').onclick = () => standortSpeichern('zuhause');
-  document.getElementById('eRadius').onchange = e => { s.orte.radius = Number(e.target.value)||300; speichern(); };

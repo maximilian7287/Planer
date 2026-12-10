@@ -27,7 +27,7 @@
   .day.heute { outline:2px solid var(--accent); }
   .t-buero { background:#d6e9ff; } .t-homeoffice { background:#d9f5dd; } .t-frei { background:#ececf0; }
   .t-urlaub { background:#fff0c9; } .t-dienstreise { background:#ead9ff; } .t-feiertag { background:#ffd9d9; }
-  select, input[type=number], input[type=time], input[type=text] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
+  select, input[type=number], input[type=time], input[type=text], input[type=date] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; background:#fff; }
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   .row { display:flex; gap:8px; }
   .row > * { flex:1; }
@@ -45,6 +45,11 @@
   .wochenzeile .zeit { font-size:13px; color:var(--muted); text-align:right; }
   .schnell { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
   .schnell button { padding:10px 12px; border:0; border-radius:10px; font-size:14px; }
+  .listenzeile { display:grid; grid-template-columns:52px 1fr 46px 46px 50px 56px; gap:4px; align-items:center; padding:6px 8px; border-radius:8px; margin-bottom:3px; font-size:12px; border:1px solid var(--line); }
+  .listenzeile.kopf { font-weight:600; color:var(--muted); border:0; background:none; }
+  .plus { color:#248a3d; } .minus { color:#d70015; }
+  .legende { display:flex; gap:14px; font-size:12px; color:var(--muted); margin:4px 0 8px; }
+  .legende i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
 </style>
 </head>
 <body>
@@ -60,6 +65,7 @@
     <div class="umschalter">
       <button class="sekundaer an" id="btnMonat">Monat</button>
       <button class="sekundaer" id="btnWoche">Woche</button>
+      <button class="sekundaer" id="btnListe">Liste</button>
     </div>
     <div class="monthbar">
       <button id="zurueck">‹</button>
@@ -71,6 +77,7 @@
       <div class="grid" id="tage"></div>
     </div>
     <div id="ansichtWoche" style="display:none"></div>
+    <div id="ansichtListe" style="display:none"></div>
   </div>
 </div>
 
@@ -98,18 +105,17 @@ const standard = {
     vorarbeitMinuten: 0,
     fruehstueckMinuten: 15,
     nachmittagMinuten: 15,
-    startdatum: '',          // ab wann der Saldo gezählt wird
-    schnellart: 'buero',     // Tipp auf einen Tag setzt diese Art
+    startdatum: '',
+    schnellart: 'buero',
     kalender: { bw:true, moehlin:false }
   },
   vorlagen: [
     { name:'Normaler Bürotag', art:'buero', kommen:'07:30', gehen:'16:30', fruehstueck:true, nachmittag:true },
     { name:'Homeoffice-Tag', art:'homeoffice', kommen:'08:00', gehen:'17:00', fruehstueck:true, nachmittag:true }
   ],
-  tage: {}   // 'JJJJ-MM-TT': { art, kommen, gehen, fruehstueck, nachmittag }
+  tage: {}
 };
 let daten = JSON.parse(localStorage.getItem(KEY) || 'null') || standard;
-// Felder aus älteren Sicherungen ergänzen
 daten.vorlagen = daten.vorlagen || standard.vorlagen;
 daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen);
 function speichern(){ localStorage.setItem(KEY, JSON.stringify(daten)); }
@@ -202,7 +208,6 @@ function fmt(min){
 }
 
 // ---------- Laufender Überstundensaldo ----------
-// Zählt vom Startdatum bis gestern: Ist minus Soll, nur für Tage mit Eintrag
 function gesamtSaldo(){
   const start = daten.einstellungen.startdatum;
   if (!start) return null;
@@ -225,14 +230,13 @@ function vorlageAnwenden(datum, v){
   };
   speichern();
 }
-</script>
 
-<script>
 let anzeige = new Date(); anzeige.setDate(1);
 let wochenStart = montagDerWoche(new Date());
 let ansicht = 'monat';
 const WOCHENTAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MONATE_KURZ = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 function montagDerWoche(d){ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
 
 // ---------- Navigation ----------
@@ -259,7 +263,7 @@ function zeichneFeiertagsMenu(){
   });
 }
 
-// ---------- Schnellauswahl: Tipp auf einen Tag setzt die gewählte Art ----------
+// ---------- Schnellauswahl ----------
 function zeichneSchnellLeiste(){
   const s = daten.einstellungen;
   const farben = { buero:'#d6e9ff', homeoffice:'#d9f5dd', frei:'#ececf0', urlaub:'#fff0c9', dienstreise:'#ead9ff' };
@@ -277,7 +281,7 @@ function tagGetippt(datum){
   const art = daten.einstellungen.schnellart;
   if (art === 'menue') { oeffneTag(datum); return; }
   const e = daten.tage[datum] || {};
-  if (e.art === art) { delete e.art; daten.tage[datum] = e; }   // zweiter Tipp nimmt die Art wieder weg
+  if (e.art === art) { delete e.art; daten.tage[datum] = e; }
   else { e.art = art; daten.tage[datum] = e; }
   speichern(); zeichneAlles();
 }
@@ -329,22 +333,59 @@ function zeichneWoche(){
   document.querySelectorAll('#ansichtWoche .wochenzeile').forEach(z => z.onclick = () => tagGetippt(z.dataset.d));
 }
 
+// ---------- Listenansicht ----------
+function zeichneListe(){
+  const jahr=anzeige.getFullYear(), monat=anzeige.getMonth();
+  document.getElementById('monatsname').textContent = MONATE[monat]+' '+jahr;
+  const anzahl = new Date(jahr,monat+1,0).getDate();
+  let html = '<div class="listenzeile kopf"><div>Tag</div><div>Art</div><div>Von</div><div>Bis</div><div>Dauer</div><div>+/−</div></div>';
+  let sollSumme=0, istSumme=0;
+  for(let t=1;t<=anzahl;t++){
+    const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
+    const wt = new Date(datum+'T12:00:00').getDay();
+    const art = tagesart(datum);
+    const e = daten.tage[datum] || {};
+    const soll = sollMinutenTag(datum), ist = istMinuten(datum);
+    const hatZeit = e.kommen && e.gehen;
+    if (wt===0 || wt===6) { if (!art && !hatZeit) continue; }
+    sollSumme += soll; istSumme += ist;
+    const diff = ist - soll;
+    const diffText = (hatZeit || soll>0) ? (diff>0?'+':'')+fmt(diff).replace(' h','') : '';
+    const klasse = diff>0 ? 'plus' : (diff<0 && (hatZeit||soll>0) ? 'minus' : '');
+    html += '<div class="listenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'">' +
+      '<div>'+WOCHENTAGE[(wt+6)%7]+' '+pad(t)+'.</div>' +
+      '<div>'+(art?TAGESARTEN[art]:'')+'</div>' +
+      '<div>'+(e.kommen||'')+'</div><div>'+(e.gehen||'')+'</div>' +
+      '<div>'+(ist?fmt(ist).replace(' h',''):'')+'</div>' +
+      '<div class="'+klasse+'">'+diffText+'</div></div>';
+  }
+  const gd = istSumme - sollSumme;
+  html += '<p style="font-size:14px">Monat: Soll '+fmt(sollSumme)+', Ist '+fmt(istSumme)+', Saldo <b class="'+(gd>=0?'plus':'minus')+'">'+fmt(gd)+'</b></p>';
+  document.getElementById('ansichtListe').innerHTML = html;
+  document.querySelectorAll('#ansichtListe .listenzeile[data-d]').forEach(z => z.onclick = () => oeffneTag(z.dataset.d));
+}
+
+// ---------- Umschalter ----------
 function zeichneKalender(){
-  const monat = ansicht==='monat';
-  document.getElementById('ansichtMonat').style.display = monat?'block':'none';
-  document.getElementById('ansichtWoche').style.display = monat?'none':'block';
-  document.getElementById('btnMonat').classList.toggle('an', monat);
-  document.getElementById('btnWoche').classList.toggle('an', !monat);
-  monat ? zeichneMonat() : zeichneWoche();
+  document.getElementById('ansichtMonat').style.display = ansicht==='monat' ? 'block':'none';
+  document.getElementById('ansichtWoche').style.display = ansicht==='woche' ? 'block':'none';
+  document.getElementById('ansichtListe').style.display = ansicht==='liste' ? 'block':'none';
+  document.getElementById('btnMonat').classList.toggle('an', ansicht==='monat');
+  document.getElementById('btnWoche').classList.toggle('an', ansicht==='woche');
+  document.getElementById('btnListe').classList.toggle('an', ansicht==='liste');
+  if (ansicht==='monat') zeichneMonat();
+  else if (ansicht==='woche') zeichneWoche();
+  else zeichneListe();
 }
 document.getElementById('btnMonat').onclick = () => { ansicht='monat'; zeichneKalender(); };
 document.getElementById('btnWoche').onclick = () => { ansicht='woche'; zeichneKalender(); };
+document.getElementById('btnListe').onclick = () => { ansicht='liste'; zeichneKalender(); };
 document.getElementById('zurueck').onclick = () => {
-  if (ansicht==='monat') anzeige.setMonth(anzeige.getMonth()-1); else wochenStart = plusTage(wochenStart,-7);
+  if (ansicht==='woche') wochenStart = plusTage(wochenStart,-7); else anzeige.setMonth(anzeige.getMonth()-1);
   zeichneKalender();
 };
 document.getElementById('weiter').onclick = () => {
-  if (ansicht==='monat') anzeige.setMonth(anzeige.getMonth()+1); else wochenStart = plusTage(wochenStart,7);
+  if (ansicht==='woche') wochenStart = plusTage(wochenStart,7); else anzeige.setMonth(anzeige.getMonth()+1);
   zeichneKalender();
 };
 
@@ -387,6 +428,39 @@ function oeffneTag(datum){
 function schliesseTag(){ document.getElementById('tagModal').classList.remove('open'); }
 document.getElementById('tagModal').onclick = e => { if(e.target.id==='tagModal') schliesseTag(); };
 
+// ---------- Balkendiagramm: Soll und Ist pro Monat ----------
+function monatsSummen(jahr, monat){
+  const anzahl = new Date(jahr,monat+1,0).getDate();
+  let soll=0, ist=0;
+  for(let t=1;t<=anzahl;t++){
+    const dt = jahr+'-'+pad(monat+1)+'-'+pad(t);
+    soll += sollMinutenTag(dt); ist += istMinuten(dt);
+  }
+  return { soll:soll/60, ist:ist/60 };
+}
+function diagrammJahr(jahr){
+  const werte = [];
+  for(let m=0;m<12;m++) werte.push(monatsSummen(jahr,m));
+  const max = Math.max(10, ...werte.map(w=>Math.max(w.soll,w.ist)));
+  const B=320, H=170, links=28, unten=22, oben=8;
+  const nutz = H-unten-oben, breite=(B-links)/12;
+  let svg = '<svg viewBox="0 0 '+B+' '+H+'" style="width:100%;height:auto">';
+  for(let i=0;i<=4;i++){
+    const y = oben + nutz - nutz*i/4;
+    svg += '<line x1="'+links+'" x2="'+B+'" y1="'+y+'" y2="'+y+'" stroke="#e5e5ea"/>' +
+           '<text x="'+(links-4)+'" y="'+(y+3)+'" font-size="8" fill="#8e8e93" text-anchor="end">'+Math.round(max*i/4)+'</text>';
+  }
+  werte.forEach((w,m)=>{
+    const x = links + m*breite + breite*0.12, bw = breite*0.36;
+    const hs = nutz*w.soll/max, hi = nutz*w.ist/max;
+    svg += '<rect x="'+x+'" y="'+(oben+nutz-hs)+'" width="'+bw+'" height="'+hs+'" fill="#c7c7cc"/>' +
+           '<rect x="'+(x+bw+1)+'" y="'+(oben+nutz-hi)+'" width="'+bw+'" height="'+hi+'" fill="#0a84ff"/>' +
+           '<text x="'+(x+bw)+'" y="'+(H-8)+'" font-size="8" fill="#8e8e93" text-anchor="middle">'+MONATE_KURZ[m]+'</text>';
+  });
+  svg += '</svg>';
+  return '<div class="legende"><span><i style="background:#c7c7cc"></i>Soll (Stunden)</span><span><i style="background:#0a84ff"></i>Ist (Stunden)</span></div>' + svg;
+}
+
 // ---------- Dashboard ----------
 function zeichneDashboard(){
   const heute = new Date();
@@ -407,7 +481,9 @@ function zeichneDashboard(){
   const gesamt = '<div class="card"><strong>Überstundensaldo gesamt</strong><p>' +
     (gs===null ? 'Bitte unter Einstellungen ein Startdatum setzen.' : 'Seit '+daten.einstellungen.startdatum.split('-').reverse().join('.')+': <b>'+fmt(gs)+'</b> (bis gestern)') + '</p></div>';
   document.getElementById('seite-dashboard').innerHTML =
-    gesamt + zeile('Diese Woche',sollW,istW) + zeile(MONATE[monat]+' '+jahr,sollM,istM) +
+    gesamt +
+    '<div class="card"><strong>Soll und Ist pro Monat '+jahr+'</strong>'+diagrammJahr(jahr)+'</div>' +
+    zeile('Diese Woche',sollW,istW) + zeile(MONATE[monat]+' '+jahr,sollM,istM) +
     '<div class="card"><strong>Tage im Monat</strong><p>' +
     (Object.keys(TAGESARTEN).map(k=>TAGESARTEN[k]+': '+(zaehler[k]||0)).join('<br>')) + '</p></div>';
 }
@@ -420,7 +496,7 @@ function zeichneEinstellungen(){
     '<label>Vorarbeit pro Arbeitstag für Brückentage (Minuten)</label><input type="number" id="eVor" value="'+s.vorarbeitMinuten+'">' +
     '<label>Frühstückspause (Minuten)</label><input type="number" id="eFr" value="'+s.fruehstueckMinuten+'">' +
     '<label>Nachmittagspause (Minuten)</label><input type="number" id="eNa" value="'+s.nachmittagMinuten+'">' +
-    '<label>Startdatum für den Überstundensaldo</label><input type="date" id="eStart" value="'+s.startdatum+'" style="font-size:16px;padding:8px;border:1px solid #e5e5ea;border-radius:8px;width:100%">' +
+    '<label>Startdatum für den Überstundensaldo</label><input type="date" id="eStart" value="'+s.startdatum+'">' +
     '<button class="primary" id="eSpeichern">Einstellungen speichern</button></div>' +
     '<div class="card"><strong>Vorlagen</strong>' +
       daten.vorlagen.map((v,i)=>'<p>'+v.name+' ('+v.kommen+' – '+v.gehen+') <button class="sekundaer" data-del="'+i+'">Löschen</button></p>').join('') + '</div>' +

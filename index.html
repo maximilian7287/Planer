@@ -128,11 +128,13 @@
 <div class="modal" id="tagModal"><div class="sheet" id="tagSheet"></div></div>
 
 <script>
-// ---------- Speicher (nur auf dem iPhone, im Browser) ----------
+(function(){ const st=document.createElement('style'); st.textContent='.t-gleitzeit{background:#ffe0b2;color:#1c1c1e}'; document.head.appendChild(st); })();
+
+// ---------- Speicher (nur auf dem Gerät, im Browser) ----------
 const KEY = 'anwesenheitsplaner_v1';
 const TAGESARTEN = {
   buero:'Büro', homeoffice:'Homeoffice', frei:'Frei',
-  urlaub:'Urlaub', dienstreise:'Dienstreise', feiertag:'Feiertag'
+  urlaub:'Urlaub', dienstreise:'Dienstreise', gleitzeit:'Gleitzeit', feiertag:'Feiertag'
 };
 const standard = {
   einstellungen: {
@@ -142,6 +144,10 @@ const standard = {
     nachmittagMinuten: 15,
     urlaubstageProJahr: 30,
     dunkelmodus: false,
+    gleitStart: 0,
+    gleitStichtag: '',
+    gleitMax: 20,
+    gleitReset: false,
     startdatum: '',
     schnellart: 'buero',
     kalender: { bw:true, moehlin:false }
@@ -241,6 +247,7 @@ function istMinuten(datum){
   const m = minutenAusUhrzeit(e.gehen) - minutenAusUhrzeit(e.kommen) - pausenGesamt(e);
   return Math.max(0, m);
 }
+// Gleitzeit wird bewusst nicht aus dem Soll herausgenommen: Ist 0 gegen volles Soll ergibt minus ein Arbeitstag
 function sollMinutenTag(datum){
   const art = tagesart(datum);
   const wochentag = new Date(datum+'T12:00:00').getDay();
@@ -271,6 +278,40 @@ function gesamtSaldo(){
   return saldo;
 }
 
+// ---------- Gleitzeitkonto ----------
+// Stand gilt zu Beginn des Stichtags. Gezählt wird bis heute, der heutige Tag erst mit Gehen-Zeit oder als Gleitzeittag.
+// Zurücksetzen aktiv: Am Ende jedes abgeschlossenen Monats wird alles über dem Maximum ausbezahlt und der Stand auf das Maximum gesetzt.
+function gleitzeitKonto(){
+  const s = daten.einstellungen;
+  if (!s.gleitStichtag) return null;
+  const heute = iso(new Date());
+  const jetzt = new Date();
+  const maxM = (Number(s.gleitMax)||0)*60;
+  const reset = !!s.gleitReset;
+  let stand = (Number(s.gleitStart)||0)*60;
+  let ausbezahlt = 0, ueber = 0;
+  const monate = {};
+  const start = new Date(s.gleitStichtag+'T12:00:00');
+  let y = start.getFullYear(), m = start.getMonth();
+  while (y < jetzt.getFullYear() || (y === jetzt.getFullYear() && m <= jetzt.getMonth())){
+    const anzahl = new Date(y,m+1,0).getDate();
+    for (let t=1;t<=anzahl;t++){
+      const dt = y+'-'+pad(m+1)+'-'+pad(t);
+      if (dt < s.gleitStichtag) continue;
+      if (dt > heute) break;
+      if (dt === heute && !erfasst(dt) && tagesart(dt) !== 'gleitzeit') continue;
+      if (erfasst(dt) || sollMinutenTag(dt) > 0) stand += istMinuten(dt) - sollMinutenTag(dt);
+    }
+    const aktuell = (y === jetzt.getFullYear() && m === jetzt.getMonth());
+    const ueberM = (reset && stand > maxM) ? stand - maxM : 0;
+    if (aktuell) { ueber = ueberM; }
+    else if (ueberM > 0) { ausbezahlt += ueberM; stand = maxM; }
+    monate[y+'-'+pad(m+1)] = { ausbezahlt: ueberM, aktuell: aktuell };
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  return { stand, ausbezahlt, ueber, maxM, reset, monate };
+}
+
 // ---------- Vorlagen anwenden ----------
 function vorlageAnwenden(datum, v){
   const alt = daten.tage[datum] || {};
@@ -283,14 +324,13 @@ function vorlageAnwenden(datum, v){
 }
 
 // ---------- Urlaub und Auswertungen ----------
-// Urlaubstag zählt nur an Werktagen (Montag bis Freitag), die als Urlaub eingetragen sind
 function istUrlaubstag(datum){
   const wt = new Date(datum+'T12:00:00').getDay();
   return wt!==0 && wt!==6 && tagesart(datum)==='urlaub';
 }
 function auswertung(jahr, monat){   // monat = null: ganzes Jahr
   const von = monat===null ? 0 : monat, bis = monat===null ? 11 : monat;
-  let soll=0, ist=0, urlaub=0, tageErfasst=0, dienstreise=0;
+  let soll=0, ist=0, urlaub=0, tageErfasst=0, dienstreise=0, gleitzeit=0;
   for(let m=von;m<=bis;m++){
     const anzahl = new Date(jahr,m+1,0).getDate();
     for(let t=1;t<=anzahl;t++){
@@ -299,9 +339,10 @@ function auswertung(jahr, monat){   // monat = null: ganzes Jahr
       if (istUrlaubstag(dt)) urlaub++;
       if (erfasst(dt)) tageErfasst++;
       if (tagesart(dt)==='dienstreise') dienstreise++;
+      if (tagesart(dt)==='gleitzeit' && sollMinutenTag(dt)>0) gleitzeit++;
     }
   }
-  return { soll, ist, urlaub, tageErfasst, dienstreise };
+  return { soll, ist, urlaub, tageErfasst, dienstreise, gleitzeit };
 }
 function urlaubsKonto(jahr){
   const gesamt = Number(daten.einstellungen.urlaubstageProJahr)||0;
@@ -374,7 +415,7 @@ function zeichneHeuteLinks(){
       '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label></div>' +
 
     '<div class="zeitKarte" style="background:var(--leise)"><h4>'+(istHeute?'Heute':'Dieser Tag')+'</h4>' +
-      '<div style="font-size:14px">Pausen gesamt: '+pausenGesamt(e)+' Min.<br>Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Plus/Minus: <b class="'+(ist-soll>=0?'plus':'minus')+'">'+((ist||e.kommen)?fmt(ist-soll):'—')+'</b></div></div>' +
+      '<div style="font-size:14px">Pausen gesamt: '+pausenGesamt(e)+' Min.<br>Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Plus/Minus: <b class="'+(ist-soll>=0?'plus':'minus')+'">'+((ist||e.kommen||e.art==='gleitzeit')?fmt(ist-soll):'—')+'</b></div></div>' +
 
     '<button class="primary" id="hSpeichern">Speichern</button>';
 
@@ -464,7 +505,7 @@ function zeichneFeiertagsMenu(){
 // ---------- Schnellauswahl ----------
 function zeichneSchnellLeiste(){
   const s = daten.einstellungen;
-  const farben = { buero:'#d6e9ff', homeoffice:'#d9f5dd', frei:'#ececf0', urlaub:'#fff0c9', dienstreise:'#ead9ff' };
+  const farben = { buero:'#d6e9ff', homeoffice:'#d9f5dd', frei:'#ececf0', urlaub:'#fff0c9', dienstreise:'#ead9ff', gleitzeit:'#ffe0b2' };
   document.getElementById('schnellLeiste').innerHTML =
     '<span style="font-size:13px;color:var(--muted);width:100%">Schnell setzen, dann auf einen Tag tippen:</span>' +
     Object.keys(farben).map(k =>
@@ -654,7 +695,7 @@ function diagrammJahr(jahr){
   return '<div class="legende"><span><i style="background:#8e8e93"></i>Soll (Stunden)</span><span><i style="background:#0a84ff"></i>Ist (Stunden)</span></div>' + svg;
 }
 
-// ---------- Dashboard mit Monats- und Jahresübersicht ----------
+// ---------- Dashboard ----------
 function kennzahlKarte(a){
   const diff = a.ist - a.soll;
   return '<div class="kennzahlen">' +
@@ -662,8 +703,21 @@ function kennzahlKarte(a){
     '<div class="kennzahl"><span>Ist (Gesamtzeit)</span><b>'+fmt(a.ist)+'</b></div>' +
     '<div class="kennzahl"><span>Plus/Minus</span><b class="'+(diff>=0?'plus':'minus')+'">'+(diff>0?'+':'')+fmt(diff)+'</b></div>' +
     '<div class="kennzahl"><span>Urlaubstage</span><b>'+a.urlaub+'</b></div>' +
+    '<div class="kennzahl"><span>Gleitzeittage</span><b>'+a.gleitzeit+'</b></div>' +
     '<div class="kennzahl"><span>Erfasste Tage</span><b>'+a.tageErfasst+'</b></div>' +
     '<div class="kennzahl"><span>Dienstreisetage</span><b>'+a.dienstreise+'</b></div></div>';
+}
+function gleitzeitKarte(jahr, monat){
+  const g = gleitzeitKonto();
+  if (!g) return '<div class="card"><strong>Gleitzeitkonto</strong><p>Bitte unter Einstellungen den Gleitzeitstand und das Datum dazu setzen.</p></div>';
+  const mm = g.monate[jahr+'-'+pad(monat+1)];
+  const auszahlungMonat = !g.reset ? '—' : (mm ? fmt(mm.ausbezahlt) + (mm.aktuell ? ' (voraussichtlich)' : '') : '—');
+  return '<div class="card"><strong>Gleitzeitkonto</strong><div class="kennzahlen">' +
+    '<div class="kennzahl"><span>Stand heute</span><b class="'+(g.stand>=0?'plus':'minus')+'">'+fmt(g.stand)+'</b></div>' +
+    '<div class="kennzahl"><span>Monatsmaximum</span><b>'+(g.reset?fmt(g.maxM):'Zurücksetzen aus')+'</b></div>' +
+    '<div class="kennzahl"><span>Auszahlung im Monat</span><b>'+auszahlungMonat+'</b></div>' +
+    '<div class="kennzahl"><span>Bisher ausbezahlt</span><b>'+(g.reset?fmt(g.ausbezahlt):'—')+'</b></div></div>' +
+    '<p style="font-size:12px;color:var(--muted)">Tage ohne Eintrag an Arbeitstagen zählen als Minus. Ein Gleitzeittag zieht die Sollzeit eines Arbeitstages ab.</p></div>';
 }
 function zeichneDashboard(){
   const jahr = dashMonat.getFullYear(), monat = dashMonat.getMonth();
@@ -672,6 +726,7 @@ function zeichneDashboard(){
   const prozent = u.gesamt>0 ? Math.min(100, Math.round(u.genommen/u.gesamt*100)) : 0;
   document.getElementById('seite-dashboard').innerHTML =
     '<div class="card"><div class="monthbar"><button id="dZurueck">‹</button><strong>'+MONATE[monat]+' '+jahr+'</strong><button id="dWeiter">›</button></div></div>' +
+    gleitzeitKarte(jahr, monat) +
     '<div class="card"><strong>Monatsübersicht</strong>'+kennzahlKarte(m)+'</div>' +
     '<div class="card"><strong>Jahresübersicht '+jahr+'</strong>'+kennzahlKarte(j)+'</div>' +
     '<div class="card"><strong>Urlaubskonto '+jahr+'</strong>' +
@@ -699,7 +754,13 @@ function zeichneEinstellungen(){
     '<label>Nachmittagspause (Minuten)</label><input type="number" id="eNa" value="'+s.nachmittagMinuten+'">' +
     '<label>Urlaubskontingent pro Jahr (Tage)</label><input type="number" step="0.5" id="eUrlaub" value="'+s.urlaubstageProJahr+'">' +
     '<label>Startdatum für den Überstundensaldo</label><input type="date" id="eStart" value="'+s.startdatum+'">' +
-    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px;margin-top:14px"><input type="checkbox" id="eDunkel" '+(s.dunkelmodus?'checked':'')+'> Dunkelmodus</label>' +
+    '<strong style="display:block;margin-top:16px">Gleitzeitkonto</strong>' +
+    '<label>Aktueller Gleitzeitstand (Stunden)</label><input type="number" step="0.25" id="eGStart" value="'+s.gleitStart+'">' +
+    '<label>Stand gilt zu Beginn dieses Datums</label><input type="date" id="eGDatum" value="'+s.gleitStichtag+'">' +
+    '<label>Monatsmaximum (Stunden)</label><input type="number" step="0.25" id="eGMax" value="'+s.gleitMax+'">' +
+    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px;margin-top:12px"><input type="checkbox" id="eGReset" '+(s.gleitReset?'checked':'')+'> Monatlich auf das Maximum zurücksetzen</label>' +
+    '<p style="font-size:12px;color:var(--muted);margin:4px 0 0">An: Alles über dem Maximum wird am Monatsende ausbezahlt und der Stand auf das Maximum gesetzt. Aus: Der Saldo summiert sich immer weiter.</p>' +
+    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px;margin-top:16px"><input type="checkbox" id="eDunkel" '+(s.dunkelmodus?'checked':'')+'> Dunkelmodus</label>' +
     '<button class="primary" id="eSpeichern">Einstellungen speichern</button></div>' +
     '<div class="card"><strong>Vorlagen</strong>' +
       daten.vorlagen.map((v,i)=>'<p>'+v.name+' ('+v.kommen+' – '+v.gehen+') <button class="sekundaer" data-del="'+i+'">Löschen</button></p>').join('') + '</div>' +
@@ -714,6 +775,10 @@ function zeichneEinstellungen(){
     s.nachmittagMinuten = Number(document.getElementById('eNa').value)||0;
     s.urlaubstageProJahr= Number(document.getElementById('eUrlaub').value)||0;
     s.startdatum        = document.getElementById('eStart').value;
+    s.gleitStart        = Number(document.getElementById('eGStart').value)||0;
+    s.gleitStichtag     = document.getElementById('eGDatum').value;
+    s.gleitMax          = Number(document.getElementById('eGMax').value)||0;
+    s.gleitReset        = document.getElementById('eGReset').checked;
     s.dunkelmodus       = document.getElementById('eDunkel').checked;
     speichern(); wendeDesignAn(); zeichneAlles(); alert('Gespeichert');
   };
@@ -741,7 +806,7 @@ function exportSicherung(){ download('planer-sicherung.json',JSON.stringify(date
 function importSicherung(ev){
   const datei=ev.target.files[0]; if(!datei) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ daten=JSON.parse(r.result); speichern(); wendeDesignAn(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
+  r.onload=()=>{ try{ daten=JSON.parse(r.result); daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen); speichern(); wendeDesignAn(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
   r.readAsText(datei);
 }
 

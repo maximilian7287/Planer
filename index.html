@@ -12,7 +12,7 @@
   body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--text); padding-bottom:70px; }
   header { padding:16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
   h1 { margin:0; font-size:20px; }
-  .page { display:none; padding:12px; }
+  .page { display:none; padding:12px; max-width:1200px; margin:0 auto; }
   .page.active { display:block; }
   nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
   nav button { flex:1; padding:14px 0; border:0; background:none; font-size:15px; color:var(--muted); }
@@ -50,12 +50,41 @@
   .plus { color:#248a3d; } .minus { color:#d70015; }
   .legende { display:flex; gap:14px; font-size:12px; color:var(--muted); margin:4px 0 8px; }
   .legende i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
+  /* Hauptseite Heute: zwei Spalten am PC, untereinander auf dem Handy */
+  .heuteLayout { display:grid; grid-template-columns:1fr; gap:12px; }
+  @media (min-width:900px) { .heuteLayout { grid-template-columns:minmax(300px,380px) 1fr; align-items:start; } }
+  .heuteDatum { font-size:15px; color:var(--muted); margin-bottom:6px; }
+  .zeitKarte { border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:10px; }
+  .zeitKarte h4 { margin:0 0 6px; font-size:15px; }
+  .zeitKarte .row button { margin-top:0; }
+  .jetztBtn { background:var(--bg); border:0; border-radius:8px; padding:8px 10px; font-size:13px; margin-top:6px; width:100%; }
+  .tabelle { width:100%; border-collapse:collapse; font-size:12px; }
+  .tabelle th { text-align:left; color:var(--muted); font-weight:600; padding:6px 4px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); }
+  .tabelle td { padding:6px 4px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .tabelle tr.heuteZeile td { background:#eaf3ff; }
+  .tabelle tr.klick { cursor:pointer; }
+  .punkt { display:inline-block; width:10px; height:10px; border-radius:50%; background:#34c759; }
+  .tabelleBox { overflow-x:auto; }
 </style>
 </head>
 <body>
 <header><h1 id="titel">Anwesenheitsplaner</h1></header>
 
-<div id="seite-kalender" class="page active">
+<div id="seite-heute" class="page active">
+  <div class="heuteLayout">
+    <div class="card" id="heuteLinks"></div>
+    <div class="card">
+      <div class="monthbar">
+        <button id="hZurueck">‹</button>
+        <strong id="hMonatsname"></strong>
+        <button id="hWeiter">›</button>
+      </div>
+      <div class="tabelleBox" id="heuteTabelle"></div>
+    </div>
+  </div>
+</div>
+
+<div id="seite-kalender" class="page">
   <div class="card">
     <label>Feiertagskalender (Mehrfachauswahl)</label>
     <div id="feiertagsMenu"></div>
@@ -85,7 +114,8 @@
 <div id="seite-einstellungen" class="page"></div>
 
 <nav>
-  <button data-seite="kalender" class="active">Kalender</button>
+  <button data-seite="heute" class="active">Heute</button>
+  <button data-seite="kalender">Kalender</button>
   <button data-seite="dashboard">Dashboard</button>
   <button data-seite="einstellungen">Einstellungen</button>
 </nav>
@@ -113,7 +143,7 @@ const standard = {
     { name:'Normaler Bürotag', art:'buero', kommen:'07:30', gehen:'16:30', fruehstueck:true, nachmittag:true },
     { name:'Homeoffice-Tag', art:'homeoffice', kommen:'08:00', gehen:'17:00', fruehstueck:true, nachmittag:true }
   ],
-  tage: {}
+  tage: {}   // 'JJJJ-MM-TT': { art, kommen, gehen, fruehstueck, nachmittag, mittagVon, mittagBis }
 };
 let daten = JSON.parse(localStorage.getItem(KEY) || 'null') || standard;
 daten.vorlagen = daten.vorlagen || standard.vorlagen;
@@ -186,12 +216,17 @@ function tagesart(datum){
   return feiertagFuer(datum) ? 'feiertag' : null;
 }
 function minutenAusUhrzeit(s){ if(!s) return null; const [h,m]=s.split(':').map(Number); return h*60+m; }
+function mittagMinuten(e){
+  if (!e || !e.mittagVon || !e.mittagBis) return 0;
+  return Math.max(0, minutenAusUhrzeit(e.mittagBis) - minutenAusUhrzeit(e.mittagVon));
+}
 function istMinuten(datum){
   const e = daten.tage[datum];
   if (!e || !e.kommen || !e.gehen) return 0;
   let m = minutenAusUhrzeit(e.gehen) - minutenAusUhrzeit(e.kommen);
   if (e.fruehstueck) m -= daten.einstellungen.fruehstueckMinuten;
   if (e.nachmittag)  m -= daten.einstellungen.nachmittagMinuten;
+  m -= mittagMinuten(e);
   return Math.max(0, m);
 }
 function sollMinutenTag(datum){
@@ -206,6 +241,10 @@ function fmt(min){
   const v = min<0?'-':''; min=Math.abs(Math.round(min));
   return v + Math.floor(min/60)+':'+pad(min%60)+' h';
 }
+function erfasst(datum){
+  const e = daten.tage[datum];
+  return !!(e && e.kommen && e.gehen);
+}
 
 // ---------- Laufender Überstundensaldo ----------
 function gesamtSaldo(){
@@ -215,7 +254,7 @@ function gesamtSaldo(){
   let saldo = 0;
   for (let d=new Date(start+'T12:00:00'); iso(d)<=bis; d=plusTage(d,1)){
     const dt = iso(d);
-    const hatEintrag = daten.tage[dt] && daten.tage[dt].kommen && daten.tage[dt].gehen;
+    const hatEintrag = erfasst(dt);
     const istArbeitstag = sollMinutenTag(dt) > 0;
     if (hatEintrag || istArbeitstag) saldo += istMinuten(dt) - sollMinutenTag(dt);
   }
@@ -224,20 +263,24 @@ function gesamtSaldo(){
 
 // ---------- Vorlagen anwenden ----------
 function vorlageAnwenden(datum, v){
+  const alt = daten.tage[datum] || {};
   daten.tage[datum] = {
     art: v.art, kommen: v.kommen, gehen: v.gehen,
-    fruehstueck: !!v.fruehstueck, nachmittag: !!v.nachmittag
+    fruehstueck: !!v.fruehstueck, nachmittag: !!v.nachmittag,
+    mittagVon: alt.mittagVon || '', mittagBis: alt.mittagBis || ''
   };
   speichern();
 }
 
 let anzeige = new Date(); anzeige.setDate(1);
+let heuteMonat = new Date(); heuteMonat.setDate(1);
 let wochenStart = montagDerWoche(new Date());
 let ansicht = 'monat';
 const WOCHENTAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const MONATE_KURZ = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 function montagDerWoche(d){ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
+function jetztUhrzeit(){ const d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
 
 // ---------- Navigation ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -247,6 +290,106 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.getElementById('seite-'+b.dataset.seite).classList.add('active');
   zeichneAlles();
 });
+
+// ---------- Hauptseite Heute: links Tagesbereich ----------
+function zeichneHeuteLinks(){
+  const heute = iso(new Date());
+  const e = daten.tage[heute] || {};
+  const s = daten.einstellungen;
+  const d = new Date();
+  const tagText = WOCHENTAGE[(d.getDay()+6)%7]+', '+pad(d.getDate())+'. '+MONATE[d.getMonth()]+' '+d.getFullYear();
+  const f = feiertagFuer(heute);
+  const art = tagesart(heute);
+  const soll = sollMinutenTag(heute), ist = istMinuten(heute);
+  const artOptionen = '<option value="">(Art wählen)</option>' +
+    Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('');
+  document.getElementById('heuteLinks').innerHTML =
+    '<strong style="font-size:18px">Heute</strong>' +
+    '<div class="heuteDatum">'+tagText+(f?' – '+f:'')+'</div>' +
+    '<label>Tagesart</label><select id="hArt">'+artOptionen+'</select>' +
+
+    '<div class="zeitKarte"><h4>Kommen</h4>' +
+      '<input type="time" id="hKommen" value="'+(e.kommen||'')+'">' +
+      '<button class="jetztBtn" id="hKommenJetzt">Jetzt eintragen</button></div>' +
+
+    '<div class="zeitKarte"><h4>Mittagspause</h4><div class="row">' +
+      '<div><label>Start</label><input type="time" id="hMittagVon" value="'+(e.mittagVon||'')+'"><button class="jetztBtn" id="hMittagVonJetzt">Jetzt</button></div>' +
+      '<div><label>Ende</label><input type="time" id="hMittagBis" value="'+(e.mittagBis||'')+'"><button class="jetztBtn" id="hMittagBisJetzt">Jetzt</button></div>' +
+      '</div><p style="font-size:13px;color:#8e8e93;margin:8px 0 0">Dauer: '+(mittagMinuten(e)?mittagMinuten(e)+' Min.':'—')+'</p></div>' +
+
+    '<div class="zeitKarte"><h4>Gehen</h4>' +
+      '<input type="time" id="hGehen" value="'+(e.gehen||'')+'">' +
+      '<button class="jetztBtn" id="hGehenJetzt">Jetzt eintragen</button></div>' +
+
+    '<div class="zeitKarte"><h4>Kleine Pausen</h4>' +
+      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
+      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label></div>' +
+
+    '<div class="zeitKarte" style="background:#f8f8fa"><h4>Heute</h4>' +
+      '<div style="font-size:14px">Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Plus/Minus: <b class="'+(ist-soll>=0?'plus':'minus')+'">'+((ist||e.kommen)?fmt(ist-soll):'—')+'</b></div></div>' +
+
+    '<button class="primary" id="hSpeichern">Speichern</button>';
+
+  const setze = (id, feld) => document.getElementById(id).onclick = () => {
+    document.getElementById(feld).value = jetztUhrzeit();
+  };
+  setze('hKommenJetzt','hKommen'); setze('hGehenJetzt','hGehen');
+  setze('hMittagVonJetzt','hMittagVon'); setze('hMittagBisJetzt','hMittagBis');
+
+  document.getElementById('hSpeichern').onclick = () => {
+    const alt = daten.tage[heute] || {};
+    daten.tage[heute] = Object.assign({}, alt, {
+      art: document.getElementById('hArt').value,
+      kommen: document.getElementById('hKommen').value,
+      gehen: document.getElementById('hGehen').value,
+      mittagVon: document.getElementById('hMittagVon').value,
+      mittagBis: document.getElementById('hMittagBis').value,
+      fruehstueck: document.getElementById('hFr').checked,
+      nachmittag: document.getElementById('hNa').checked
+    });
+    speichern(); zeichneAlles();
+  };
+}
+
+// ---------- Hauptseite Heute: rechts Monatstabelle ----------
+function zeichneHeuteTabelle(){
+  const jahr = heuteMonat.getFullYear(), monat = heuteMonat.getMonth();
+  document.getElementById('hMonatsname').textContent = MONATE[monat]+' '+jahr;
+  const anzahl = new Date(jahr,monat+1,0).getDate();
+  const heute = iso(new Date());
+  let sollSumme=0, istSumme=0;
+  let html = '<table class="tabelle"><thead><tr><th></th><th>Tag</th><th>Art</th><th>Von</th><th>Bis</th><th>Pause</th><th>Soll</th><th>Ist</th><th>+/−</th></tr></thead><tbody>';
+  for(let t=1;t<=anzahl;t++){
+    const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
+    const wt = new Date(datum+'T12:00:00').getDay();
+    const art = tagesart(datum);
+    const e = daten.tage[datum] || {};
+    const soll = sollMinutenTag(datum), ist = istMinuten(datum);
+    const fertig = erfasst(datum);
+    if ((wt===0 || wt===6) && !art && !fertig) continue;
+    sollSumme += soll; istSumme += ist;
+    const diff = ist - soll;
+    const zeigeDiff = fertig || soll>0;
+    const pause = mittagMinuten(e);
+    html += '<tr class="klick '+(datum===heute?'heuteZeile':'')+'" data-d="'+datum+'">' +
+      '<td>'+(fertig?'<span class="punkt"></span>':'')+'</td>' +
+      '<td>'+WOCHENTAGE[(wt+6)%7]+' '+pad(t)+'.</td>' +
+      '<td>'+(art?TAGESARTEN[art]:'')+'</td>' +
+      '<td>'+(e.kommen||'')+'</td><td>'+(e.gehen||'')+'</td>' +
+      '<td>'+(pause?pause+"'":'')+'</td>' +
+      '<td>'+(soll?fmt(soll).replace(' h',''):'')+'</td>' +
+      '<td>'+(ist?fmt(ist).replace(' h',''):'')+'</td>' +
+      '<td class="'+(diff>=0?'plus':'minus')+'">'+(zeigeDiff?(diff>0?'+':'')+fmt(diff).replace(' h',''):'')+'</td></tr>';
+  }
+  const gd = istSumme - sollSumme;
+  html += '</tbody><tfoot><tr><td></td><td colspan="5"><b>Summe</b></td><td><b>'+fmt(sollSumme).replace(' h','')+'</b></td><td><b>'+fmt(istSumme).replace(' h','')+'</b></td>' +
+    '<td class="'+(gd>=0?'plus':'minus')+'"><b>'+(gd>0?'+':'')+fmt(gd).replace(' h','')+'</b></td></tr></tfoot></table>' +
+    '<p style="font-size:12px;color:#8e8e93"><span class="punkt"></span> = Zeiten erfasst. Zeile antippen zum Bearbeiten.</p>';
+  document.getElementById('heuteTabelle').innerHTML = html;
+  document.querySelectorAll('#heuteTabelle tr.klick').forEach(z => z.onclick = () => oeffneTag(z.dataset.d));
+}
+document.getElementById('hZurueck').onclick = () => { heuteMonat.setMonth(heuteMonat.getMonth()-1); zeichneHeuteTabelle(); };
+document.getElementById('hWeiter').onclick  = () => { heuteMonat.setMonth(heuteMonat.getMonth()+1); zeichneHeuteTabelle(); };
 
 // ---------- Feiertags-Dropdown mit Mehrfachauswahl ----------
 function zeichneFeiertagsMenu(){
@@ -389,7 +532,7 @@ document.getElementById('weiter').onclick = () => {
   zeichneKalender();
 };
 
-// ---------- Tag bearbeiten (mit Vorlagen) ----------
+// ---------- Tag bearbeiten (mit Vorlagen und Mittagspause) ----------
 function oeffneTag(datum){
   const e = daten.tage[datum] || {};
   const f = feiertagFuer(datum);
@@ -402,6 +545,8 @@ function oeffneTag(datum){
       Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('') + '</select>' +
     '<div class="row"><div><label>Kommen</label><input type="time" id="fKommen" value="'+(e.kommen||'')+'"></div>' +
     '<div><label>Gehen</label><input type="time" id="fGehen" value="'+(e.gehen||'')+'"></div></div>' +
+    '<div class="row"><div><label>Mittagspause Start</label><input type="time" id="fMVon" value="'+(e.mittagVon||'')+'"></div>' +
+    '<div><label>Mittagspause Ende</label><input type="time" id="fMBis" value="'+(e.mittagBis||'')+'"></div></div>' +
     '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
     '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label>' +
     '<button class="primary" id="fSpeichern">Speichern</button>' +
@@ -415,6 +560,8 @@ function oeffneTag(datum){
     art: document.getElementById('fArt').value,
     kommen: document.getElementById('fKommen').value,
     gehen: document.getElementById('fGehen').value,
+    mittagVon: document.getElementById('fMVon').value,
+    mittagBis: document.getElementById('fMBis').value,
     fruehstueck: document.getElementById('fFr').checked,
     nachmittag: document.getElementById('fNa').checked
   });
@@ -524,10 +671,10 @@ function download(name, inhalt, typ){
   a.download=name; a.click();
 }
 function exportCsv(){
-  const zeilen=['Datum;Tagesart;Kommen;Gehen;Fruehstueck;Nachmittag;Ist_Minuten;Soll_Minuten'];
+  const zeilen=['Datum;Tagesart;Kommen;Gehen;Mittag_Von;Mittag_Bis;Fruehstueck;Nachmittag;Ist_Minuten;Soll_Minuten'];
   Object.keys(daten.tage).sort().forEach(d=>{
     const e=daten.tage[d];
-    zeilen.push([d,TAGESARTEN[tagesart(d)]||'',e.kommen||'',e.gehen||'',e.fruehstueck?'ja':'nein',e.nachmittag?'ja':'nein',istMinuten(d),sollMinutenTag(d)].join(';'));
+    zeilen.push([d,TAGESARTEN[tagesart(d)]||'',e.kommen||'',e.gehen||'',e.mittagVon||'',e.mittagBis||'',e.fruehstueck?'ja':'nein',e.nachmittag?'ja':'nein',istMinuten(d),sollMinutenTag(d)].join(';'));
   });
   download('anwesenheit.csv','\ufeff'+zeilen.join('\n'),'text/csv;charset=utf-8');
 }
@@ -540,7 +687,11 @@ function importSicherung(ev){
 }
 
 // ---------- Start ----------
-function zeichneAlles(){ zeichneFeiertagsMenu(); zeichneSchnellLeiste(); zeichneKalender(); zeichneDashboard(); zeichneEinstellungen(); }
+function zeichneAlles(){
+  zeichneHeuteLinks(); zeichneHeuteTabelle();
+  zeichneFeiertagsMenu(); zeichneSchnellLeiste(); zeichneKalender();
+  zeichneDashboard(); zeichneEinstellungen();
+}
 zeichneAlles();
 </script>
 </body>

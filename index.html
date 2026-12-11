@@ -159,8 +159,11 @@
   details.menu .gruppe { margin-top:8px; }
 
   /* ---------- Hauptseite Heute ---------- */
-  .heuteLayout { display:grid; grid-template-columns:1fr; gap:20px; }
-  @media (min-width:900px) { .heuteLayout { grid-template-columns:minmax(330px,400px) 1fr; align-items:start; } }
+  .heuteLayout { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+  .heuteLayout > * { min-width:0; }
+  html,body { overflow-x:hidden; max-width:100%; }
+  .zr select { max-width:55vw; }
+  @media (min-width:900px) { .heuteLayout { grid-template-columns:minmax(330px,400px) minmax(0,1fr); align-items:start; } }
   .daynav { display:flex; align-items:center; justify-content:space-between; gap:4px; }
   .daytitle { text-align:center; flex:1; line-height:1.25; }
   .daytitle strong { display:block; font-size:24px; font-weight:700; letter-spacing:-.025em; }
@@ -200,6 +203,7 @@
   @media (prefers-reduced-motion:reduce) { input.switch, input.switch::after, details.menu > summary::after { transition:none; } }
 #monatsname{white-space:nowrap;font-size:clamp(20px,6vw,28px)}
 .monthbar .pfeile{white-space:nowrap}
+@media (max-width:600px){.tabelle{font-size:12px}.tabelle th{font-size:10.5px;padding:6px 2px}.tabelle td{padding:9px 2px}.tabelleBox{margin:0 -8px}}
 </style>
 </head>
 <body>

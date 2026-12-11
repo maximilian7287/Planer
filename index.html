@@ -5,131 +5,261 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Planer">
+<meta name="theme-color" content="#f5f5f7">
 <title>Anwesenheitsplaner</title>
 <style>
-  :root { --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#8e8e93; --line:#e5e5ea; --accent:#0a84ff; --feld:#fff; --sek:#f2f2f7; --heuteBg:#eaf3ff; --leise:#f8f8fa; --plus:#248a3d; --minus:#d70015; }
-  body.dunkel { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --muted:#98989f; --line:#38383a; --accent:#0a84ff; --feld:#2c2c2e; --sek:#2c2c2e; --heuteBg:#12304f; --leise:#242426; --plus:#30d158; --minus:#ff6961; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--text); padding-bottom:70px; }
-  header { padding:16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
-  h1 { margin:0; font-size:20px; }
-  .page { display:none; padding:12px; max-width:1200px; margin:0 auto; }
-  .page.active { display:block; }
-  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
-  nav button { flex:1; padding:14px 0; border:0; background:none; font-size:15px; color:var(--muted); }
+  :root {
+    --bg:#f5f5f7; --card:#ffffff; --text:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7;
+    --sek:rgba(0,0,0,.06); --leise:#f2f2f7;
+    --accent:#0071e3; --accent-h:#0077ed; --cal:#ff3b30; --danger:#ff3b30;
+    --plus:#248a3d; --minus:#d70015;
+    --bar:rgba(245,245,247,.8); --seg-on:#ffffff; --switch-off:#e9e9ea;
+    --c-buero:#007aff; --c-homeoffice:#34c759; --c-frei:#8e8e93; --c-urlaub:#ff9500;
+    --c-dienstreise:#af52de; --c-gleitzeit:#ffcc00; --c-feiertag:#ff3b30;
+  }
+  body.dunkel {
+    --bg:#000000; --card:#1d1d1f; --text:#f5f5f7; --muted:#86868b; --line:#424245;
+    --sek:rgba(255,255,255,.12); --leise:#2c2c2e;
+    --accent:#2997ff; --accent-h:#47a6ff; --cal:#ff453a; --danger:#ff453a;
+    --plus:#30d158; --minus:#ff6961;
+    --bar:rgba(22,22,23,.8); --seg-on:#636366; --switch-off:#39393d;
+    --c-buero:#0a84ff; --c-homeoffice:#30d158; --c-frei:#98989d; --c-urlaub:#ff9f0a;
+    --c-dienstreise:#bf5af2; --c-gleitzeit:#ffd60a; --c-feiertag:#ff453a;
+    color-scheme:dark;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif; font-size:17px; line-height:1.47; letter-spacing:-.022em; background:var(--bg); color:var(--text); padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  button, input, select { font-family:inherit; letter-spacing:inherit; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  h3 { margin:0; }
+
+  /* ---------- Kopfleiste und Navigation (wie apple.com) ---------- */
+  header { position:sticky; top:0; z-index:5; height:48px; display:flex; align-items:center; padding:0 20px; background:var(--bar); -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:17px; font-weight:600; letter-spacing:-.022em; }
+  nav { position:fixed; left:0; right:0; bottom:0; z-index:6; display:flex; background:var(--bar); -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 0 6px; border:0; background:none; color:var(--muted); font-size:10px; cursor:pointer; min-height:49px; }
+  nav button svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   nav button.active { color:var(--accent); font-weight:600; }
-  .card { background:var(--card); border-radius:12px; padding:12px; margin-bottom:12px; }
-  .monthbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-  .monthbar button { border:0; background:var(--sek); color:var(--text); border-radius:8px; padding:8px 14px; font-size:16px; }
-  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
-  .dow { text-align:center; font-size:12px; color:var(--muted); padding:4px 0; }
-  .day { aspect-ratio:1; border-radius:8px; border:1px solid var(--line); font-size:13px; padding:3px; position:relative; background:var(--feld); color:var(--text); }
-  .day small { display:block; font-size:9px; margin-top:2px; line-height:1.1; }
-  .day.heute { outline:2px solid var(--accent); }
-  .t-buero { background:#d6e9ff; color:#1c1c1e; } .t-homeoffice { background:#d9f5dd; color:#1c1c1e; } .t-frei { background:#ececf0; color:#1c1c1e; }
-  .t-urlaub { background:#fff0c9; color:#1c1c1e; } .t-dienstreise { background:#ead9ff; color:#1c1c1e; } .t-feiertag { background:#ffd9d9; color:#1c1c1e; }
-  select, input[type=number], input[type=time], input[type=text], input[type=date] { font-size:16px; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; background:var(--feld); color:var(--text); }
-  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  .row { display:flex; gap:8px; }
-  .row > * { flex:1; }
-  button.primary { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:12px; font-size:16px; width:100%; margin-top:8px; }
-  button.sekundaer { background:var(--sek); color:var(--text); border:0; border-radius:10px; padding:10px; font-size:15px; }
-  .modal { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:flex-end; z-index:10; }
-  .modal.open { display:flex; }
-  .sheet { background:var(--card); color:var(--text); width:100%; border-radius:16px 16px 0 0; padding:16px; max-height:85vh; overflow:auto; }
-  .umschalter { display:flex; gap:6px; margin-bottom:8px; }
-  .umschalter button { flex:1; }
-  .umschalter button.an { background:var(--accent); color:#fff; }
-  .wochenzeile { display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; margin-bottom:6px; border:1px solid var(--line); }
-  .wochenzeile .tag { width:44px; font-weight:600; }
-  .wochenzeile .info { flex:1; font-size:13px; }
-  .wochenzeile .zeit { font-size:13px; color:var(--muted); text-align:right; }
-  .schnell { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-  .schnell button { padding:10px 12px; border:0; border-radius:10px; font-size:14px; color:var(--text); }
-  .listenzeile { display:grid; grid-template-columns:52px 1fr 46px 46px 50px 56px; gap:4px; align-items:center; padding:6px 8px; border-radius:8px; margin-bottom:3px; font-size:12px; border:1px solid var(--line); }
-  .listenzeile.kopf { font-weight:600; color:var(--muted); border:0; background:none; }
+  @media (min-width:900px) {
+    body { padding-bottom:40px; }
+    nav { top:0; bottom:auto; left:50%; right:auto; transform:translateX(-50%); width:auto; height:48px; background:transparent; border:0; -webkit-backdrop-filter:none; backdrop-filter:none; padding:0; }
+    nav button { flex-direction:row; font-size:13px; padding:0 20px; min-height:48px; }
+    nav button svg { display:none; }
+    nav button:hover { color:var(--text); }
+  }
+
+  /* ---------- Seiten ---------- */
+  .page { display:none; max-width:1000px; margin:0 auto; padding:8px 16px 24px; }
+  .page.active { display:block; }
+  .page::before { content:attr(data-title); display:block; font-size:34px; font-weight:700; letter-spacing:-.03em; line-height:1.1; margin:14px 4px 18px; }
+  .card { background:var(--card); border-radius:20px; padding:20px; margin-bottom:16px; }
+  .card > strong:first-child { display:block; font-size:21px; font-weight:600; letter-spacing:-.02em; margin-bottom:6px; }
   .plus { color:var(--plus); } .minus { color:var(--minus); }
-  .legende { display:flex; gap:14px; font-size:12px; color:var(--muted); margin:4px 0 8px; }
-  .legende i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
-  .heuteLayout { display:grid; grid-template-columns:1fr; gap:12px; }
-  @media (min-width:900px) { .heuteLayout { grid-template-columns:minmax(300px,380px) 1fr; align-items:start; } }
-  .heuteDatum { font-size:15px; color:var(--muted); margin-bottom:6px; }
-  .zeitKarte { border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:10px; }
-  .zeitKarte h4 { margin:0 0 6px; font-size:15px; }
-  .jetztBtn { background:var(--sek); color:var(--text); border:0; border-radius:8px; padding:8px 10px; font-size:13px; margin-top:6px; width:100%; }
-  .tabelle { width:100%; border-collapse:collapse; font-size:12px; }
-  .tabelle th { text-align:left; color:var(--muted); font-weight:600; padding:6px 4px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); }
-  .tabelle td { padding:6px 4px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  .tabelle tr.heuteZeile td { background:var(--heuteBg); }
-  .tabelle tr.klick { cursor:pointer; }
-  .punkt { display:inline-block; width:10px; height:10px; border-radius:50%; background:#34c759; }
+  .hinweis { margin:0 0 10px; font-size:13px; color:var(--muted); }
+
+  /* ---------- Buttons ---------- */
+  .primary { display:block; width:100%; background:var(--accent); color:#fff; border:0; border-radius:980px; padding:13px 22px; font-size:17px; min-height:48px; margin-top:16px; cursor:pointer; }
+  .primary:hover { background:var(--accent-h); }
+  .sekundaer { background:var(--sek); color:var(--accent); border:0; border-radius:980px; padding:9px 16px; font-size:15px; min-height:40px; cursor:pointer; }
+  .link { background:none; border:0; color:var(--accent); font-size:15px; padding:8px 0; cursor:pointer; min-height:40px; }
+  .link:hover { text-decoration:underline; }
+  .rot { color:var(--danger); }
+  .jetztBtn { background:var(--sek); color:var(--accent); border:0; border-radius:980px; padding:6px 14px; font-size:14px; min-height:32px; cursor:pointer; flex:none; }
+
+  /* ---------- Monatsleiste ---------- */
+  .monthbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+  .monthbar strong { font-size:24px; font-weight:700; letter-spacing:-.025em; }
+  .monthbar .yr { color:var(--muted); font-weight:400; }
+  .pfeile { display:flex; align-items:center; gap:2px; }
+  .pfeile button, .daynav > button { width:44px; height:44px; border:0; border-radius:50%; background:none; color:var(--cal); font-size:30px; line-height:1; padding:0 0 4px; cursor:pointer; }
+  .pfeile button:hover, .daynav > button:hover { background:var(--sek); }
+  .monthbar.mitteTitel { justify-content:space-between; }
+
+  /* ---------- Segmentierte Auswahl (iOS) ---------- */
+  .umschalter { display:flex; gap:2px; background:var(--sek); border-radius:9px; padding:2px; margin:12px 0 8px; }
+  .umschalter button { flex:1; border:0; background:none; color:var(--text); font-size:14px; font-weight:500; padding:6px 0; min-height:32px; border-radius:7px; cursor:pointer; }
+  .umschalter button.an { background:var(--seg-on); box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 1px rgba(0,0,0,.12); }
+
+  /* ---------- Tagesarten: Farben ---------- */
+  .t-buero { --c:var(--c-buero); } .t-homeoffice { --c:var(--c-homeoffice); } .t-frei { --c:var(--c-frei); }
+  .t-urlaub { --c:var(--c-urlaub); } .t-dienstreise { --c:var(--c-dienstreise); } .t-gleitzeit { --c:var(--c-gleitzeit); }
+  .t-feiertag { --c:var(--c-feiertag); } .t-keine { --c:var(--muted); }
+  .t-buero,.t-homeoffice,.t-frei,.t-urlaub,.t-dienstreise,.t-gleitzeit,.t-feiertag,.t-keine { --tint:color-mix(in srgb,var(--c) 12%,var(--card)); }
+
+  /* ---------- Chips (Schnellauswahl) ---------- */
+  .schnell { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 4px; }
+  .chip { display:inline-flex; align-items:center; gap:7px; border:0; border-radius:980px; background:var(--sek); color:var(--text); padding:8px 14px; font-size:14px; min-height:36px; cursor:pointer; }
+  .chip i { width:9px; height:9px; border-radius:50%; background:var(--c,var(--muted)); }
+  .chip.on { background:var(--c,var(--text)); color:#fff; }
+  .chip.on i { background:#fff; }
+  .chip.on.t-gleitzeit { color:#1d1d1f; } .chip.on.t-gleitzeit i { background:#1d1d1f; }
+  .chip.neutral.on { background:var(--text); color:var(--bg); }
+
+  /* ---------- Monatsansicht wie iOS-Kalender ---------- */
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); }
+  .dow { text-align:center; font-size:12px; font-weight:600; color:var(--muted); padding:6px 0 8px; }
+  .blank { border-top:1px solid var(--line); }
+  .day { display:flex; flex-direction:column; align-items:center; gap:2px; height:58px; padding:6px 0 0; border:0; border-top:1px solid var(--line); background:none; color:var(--text); font-size:inherit; cursor:pointer; }
+  .day .num { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:19px; font-variant-numeric:tabular-nums; }
+  .day.we .num { color:var(--muted); }
+  .day:not(.sel):not(.heute):hover .num { background:var(--sek); }
+  .day.heute .num { background:var(--cal); color:#fff; font-weight:600; }
+  .day.sel .num { background:var(--text); color:var(--card); font-weight:600; }
+  .day.sel.heute .num { background:var(--cal); color:#fff; }
+  .day .dots { height:8px; display:flex; align-items:center; justify-content:center; }
+  .day .dots i { width:6px; height:6px; border-radius:50%; background:var(--c); }
+  .tagesdetail { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .detailkopf { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .detailkopf h3 { font-size:20px; font-weight:600; letter-spacing:-.02em; }
+  .ev { display:grid; grid-template-columns:76px 4px 1fr; gap:10px; padding:8px 0; }
+  .et { text-align:right; font-size:13px; color:var(--muted); line-height:1.3; font-variant-numeric:tabular-nums; }
+  .eb { border-radius:2px; background:var(--c); }
+  .ex { display:flex; flex-direction:column; font-size:16px; min-width:0; }
+  .ex span { font-size:13px; color:var(--muted); }
+  .leer { color:var(--muted); margin:8px 0 0; }
+
+  /* ---------- Woche und Liste ---------- */
+  .wochenzeile, .listenzeile { border-left:4px solid var(--c,var(--line)); background:var(--tint,var(--leise)); border-radius:10px; margin-bottom:6px; }
+  .wochenzeile { display:flex; align-items:center; gap:12px; padding:10px 12px; cursor:pointer; }
+  .wochenzeile .tag { width:44px; font-weight:600; line-height:1.2; }
+  .wochenzeile .info { flex:1; font-size:14px; }
+  .wochenzeile .zeit { font-size:14px; color:var(--muted); text-align:right; }
+  .listenzeile { display:grid; grid-template-columns:54px 1fr 48px 48px 52px 58px; gap:4px; align-items:center; padding:8px 10px; font-size:13px; cursor:pointer; font-variant-numeric:tabular-nums; }
+  .listenzeile.kopf { font-weight:600; color:var(--muted); border-left-color:transparent; background:none; cursor:default; }
+
+  /* ---------- Gruppierte Listen (wie iOS-Einstellungen) ---------- */
+  .gtitel { font-size:13px; font-weight:400; text-transform:uppercase; letter-spacing:.02em; color:var(--muted); margin:24px 16px 6px; }
+  .gtitel:first-child { margin-top:4px; }
+  .gruppe { background:var(--card); border-radius:14px; overflow:hidden; }
+  .card .gruppe, .sheet .gruppe { background:var(--leise); }
+  .zeile { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:50px; padding:8px 16px; border:0; border-bottom:1px solid var(--line); width:100%; background:none; color:var(--text); font-size:17px; text-align:left; }
+  .gruppe .zeile:last-child { border-bottom:0; }
+  button.zeile { cursor:pointer; }
+  button.zeile:hover { background:var(--sek); }
+  .zl { flex:1; min-width:0; }
+  .zl small { display:block; font-size:13px; color:var(--muted); }
+  .zr { display:flex; align-items:center; gap:8px; flex:none; }
+  .zr input, .zr select { background:var(--sek); border:0; border-radius:8px; padding:7px 10px; font-size:17px; color:var(--text); text-align:right; min-width:0; }
+  .zr input[type=number] { width:96px; }
+  .zr input[type=time] { width:112px; }
+  .zr input[type=date] { width:158px; }
+  .zr select { max-width:190px; }
+  .zr input[type=file] { max-width:190px; font-size:13px; background:none; padding:0; }
+  .chev { color:var(--muted); font-size:22px; line-height:1; }
+  .fussnote { font-size:13px; color:var(--muted); margin:8px 16px 0; }
+  input.switch { -webkit-appearance:none; appearance:none; flex:none; margin:0; width:51px; height:31px; border-radius:31px; background:var(--switch-off); position:relative; cursor:pointer; transition:background .2s; }
+  input.switch::after { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; box-shadow:0 2px 4px rgba(0,0,0,.25); transition:transform .2s; }
+  input.switch:checked { background:#34c759; }
+  input.switch:checked::after { transform:translateX(20px); }
+  details.menu > summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; min-height:44px; font-size:17px; }
+  details.menu > summary::-webkit-details-marker { display:none; }
+  details.menu > summary::after { content:"›"; color:var(--muted); font-size:22px; transition:transform .2s; }
+  details.menu[open] > summary::after { transform:rotate(90deg); }
+  details.menu .gruppe { margin-top:8px; }
+
+  /* ---------- Hauptseite Heute ---------- */
+  .heuteLayout { display:grid; grid-template-columns:1fr; gap:20px; }
+  @media (min-width:900px) { .heuteLayout { grid-template-columns:minmax(330px,400px) 1fr; align-items:start; } }
+  .daynav { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  .daytitle { text-align:center; flex:1; line-height:1.25; }
+  .daytitle strong { display:block; font-size:24px; font-weight:700; letter-spacing:-.025em; }
+  .daytitle span { font-size:14px; color:var(--muted); }
+  .mitte { text-align:center; }
   .tabelleBox { overflow-x:auto; }
-  .kennzahlen { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:8px; }
-  .kennzahl { background:var(--leise); border-radius:10px; padding:10px; }
-  .kennzahl span { display:block; font-size:12px; color:var(--muted); }
-  .kennzahl b { font-size:18px; }
-  .balken { height:10px; background:var(--sek); border-radius:6px; overflow:hidden; margin-top:6px; }
-  .balken div { height:100%; background:#ffcc00; }
+  .tabelle { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  .tabelle th { font-size:12px; font-weight:600; color:var(--muted); text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .tabelle td { padding:10px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .tabelle tfoot td { border-top:1px solid var(--text); border-bottom:0; font-weight:600; }
+  .tabelle tr.klick { cursor:pointer; }
+  .tabelle tr.klick:hover td { background:var(--sek); }
+  .tabelle tr.heuteZeile td { background:color-mix(in srgb,var(--cal) 10%,transparent); }
+  .tabelle tr.heuteZeile td:nth-child(2) { color:var(--cal); font-weight:600; }
+  .punkt { display:inline-block; width:10px; height:10px; border-radius:50%; background:#34c759; }
+  .adot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--c); margin-right:6px; }
+
+  /* ---------- Dashboard ---------- */
+  .kennzahlen { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; }
+  @media (min-width:700px) { .kennzahlen { grid-template-columns:repeat(3,1fr); } }
+  .kennzahl { background:var(--leise); border-radius:14px; padding:12px 14px; }
+  .kennzahl span { display:block; font-size:13px; color:var(--muted); }
+  .kennzahl b { font-size:24px; font-weight:600; letter-spacing:-.025em; }
+  .balken { height:8px; background:var(--sek); border-radius:4px; overflow:hidden; margin-top:14px; }
+  .balken div { height:100%; background:var(--c-urlaub); border-radius:4px; }
+  .legende { display:flex; gap:16px; font-size:13px; color:var(--muted); margin:4px 0 8px; }
+  .legende i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; }
+
+  /* ---------- Blatt zum Bearbeiten (wie iOS-Sheet) ---------- */
+  .modal { position:fixed; inset:0; z-index:10; display:none; align-items:flex-end; background:rgba(0,0,0,.4); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  .modal.open { display:flex; }
+  .sheet { width:100%; max-height:92vh; overflow:auto; background:var(--card); color:var(--text); border-radius:20px 20px 0 0; padding:10px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet::before { content:""; display:block; width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 10px; }
+  .sheetkopf { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .sheetkopf h3 { font-size:22px; font-weight:700; letter-spacing:-.025em; }
+  @media (min-width:700px) { .modal { align-items:center; justify-content:center; } .sheet { max-width:520px; border-radius:20px; } }
+  @media (prefers-reduced-motion:reduce) { input.switch, input.switch::after, details.menu > summary::after { transition:none; } }
+#monatsname{white-space:nowrap;font-size:clamp(20px,6vw,28px)}
+.monthbar .pfeile{white-space:nowrap}
 </style>
 </head>
 <body>
 <header><h1 id="titel">Anwesenheitsplaner</h1></header>
 
-<div id="seite-heute" class="page active">
+<div id="seite-heute" class="page active" data-title="Anwesenheit">
   <div class="heuteLayout">
-    <div class="card" id="heuteLinks"></div>
+    <div id="heuteLinks"></div>
     <div class="card">
       <div class="monthbar">
-        <button id="hZurueck">‹</button>
         <strong id="hMonatsname"></strong>
-        <button id="hWeiter">›</button>
+        <div class="pfeile"><button id="hZurueck" aria-label="Vorheriger Monat">‹</button><button id="hWeiter" aria-label="Nächster Monat">›</button></div>
       </div>
       <div class="tabelleBox" id="heuteTabelle"></div>
     </div>
   </div>
 </div>
 
-<div id="seite-kalender" class="page">
+<div id="seite-kalender" class="page" data-title="Kalender">
   <div class="card">
-    <label>Feiertagskalender (Mehrfachauswahl)</label>
-    <div id="feiertagsMenu"></div>
+    <details class="menu" id="feiertagsMenu"></details>
   </div>
   <div class="card">
     <div class="schnell" id="schnellLeiste"></div>
     <div class="umschalter">
-      <button class="sekundaer an" id="btnMonat">Monat</button>
-      <button class="sekundaer" id="btnWoche">Woche</button>
-      <button class="sekundaer" id="btnListe">Liste</button>
+      <button class="an" id="btnMonat">Monat</button>
+      <button id="btnWoche">Woche</button>
+      <button id="btnListe">Liste</button>
     </div>
     <div class="monthbar">
-      <button id="zurueck">‹</button>
       <strong id="monatsname"></strong>
-      <button id="weiter">›</button>
+      <div class="pfeile">
+        <button class="link" id="kalHeute" style="width:auto;font-size:16px;padding:0 10px;border-radius:12px;color:var(--cal)">Heute</button>
+        <button id="zurueck" aria-label="Zurück">‹</button>
+        <button id="weiter" aria-label="Weiter">›</button>
+      </div>
     </div>
     <div id="ansichtMonat">
       <div class="grid" id="kopfzeile"></div>
       <div class="grid" id="tage"></div>
+      <div class="tagesdetail" id="tagesDetail"></div>
     </div>
     <div id="ansichtWoche" style="display:none"></div>
     <div id="ansichtListe" style="display:none"></div>
   </div>
 </div>
 
-<div id="seite-dashboard" class="page"></div>
-<div id="seite-einstellungen" class="page"></div>
+<div id="seite-dashboard" class="page" data-title="Dashboard"></div>
+<div id="seite-einstellungen" class="page" data-title="Einstellungen"></div>
 
-<nav>
-  <button data-seite="heute" class="active">Heute</button>
-  <button data-seite="kalender">Kalender</button>
-  <button data-seite="dashboard">Dashboard</button>
-  <button data-seite="einstellungen">Einstellungen</button>
+<nav aria-label="Hauptnavigation">
+  <button data-seite="heute" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Heute</span></button>
+  <button data-seite="kalender"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Kalender</span></button>
+  <button data-seite="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-9M12 20V5M19 20v-6"/></svg><span>Dashboard</span></button>
+  <button data-seite="einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg><span>Einstellungen</span></button>
 </nav>
 
 <div class="modal" id="tagModal"><div class="sheet" id="tagSheet"></div></div>
 
 <script>
-(function(){ const st=document.createElement('style'); st.textContent='.t-gleitzeit{background:#ffe0b2;color:#1c1c1e}'; document.head.appendChild(st); })();
-
 // ---------- Speicher (nur auf dem Gerät, im Browser) ----------
 const KEY = 'anwesenheitsplaner_v1';
 const TAGESARTEN = {
@@ -163,6 +293,7 @@ daten.vorlagen = daten.vorlagen || standard.vorlagen;
 daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen);
 function speichern(){ localStorage.setItem(KEY, JSON.stringify(daten)); }
 function wendeDesignAn(){ document.body.classList.toggle('dunkel', !!daten.einstellungen.dunkelmodus); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // ---------- Hilfsfunktionen ----------
 const pad = n => String(n).padStart(2,'0');
@@ -349,16 +480,19 @@ function urlaubsKonto(jahr){
   const genommen = auswertung(jahr,null).urlaub;
   return { gesamt, genommen, rest: gesamt - genommen };
 }
-</script>
 
-<script>
+// =====================================================================
+//  Oberfläche
+// =====================================================================
 let anzeige = new Date(); anzeige.setDate(1);
 let heuteMonat = new Date(); heuteMonat.setDate(1);
 let gewaehlterTag = iso(new Date());
+let kalAuswahl = iso(new Date());
 let dashMonat = new Date(); dashMonat.setDate(1);
 let wochenStart = montagDerWoche(new Date());
 let ansicht = 'monat';
 const WOCHENTAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const WOCHENTAGE_LANG = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const MONATE_KURZ = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 function montagDerWoche(d){ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
@@ -370,6 +504,12 @@ function tagWechseln(delta){
   zeichneAlles();
 }
 
+// ---------- Bausteine ----------
+function zeile(label, rechts){ return '<div class="zeile"><span class="zl">'+label+'</span><span class="zr">'+rechts+'</span></div>'; }
+function schalter(id, label, an, extra){
+  return '<label class="zeile"><span class="zl">'+label+'</span><input type="checkbox" class="switch" '+(id?'id="'+id+'" ':'')+(extra||'')+(an?' checked':'')+'></label>';
+}
+
 // ---------- Navigation ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
@@ -377,6 +517,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   b.classList.add('active');
   document.getElementById('seite-'+b.dataset.seite).classList.add('active');
   zeichneAlles();
+  window.scrollTo(0,0);
 });
 
 // ---------- Hauptseite Heute: links Tagesbereich mit Tageswechsel ----------
@@ -386,36 +527,40 @@ function zeichneHeuteLinks(){
   const e = daten.tage[tag] || {};
   const s = daten.einstellungen;
   const d = new Date(tag+'T12:00:00');
-  const tagText = WOCHENTAGE[(d.getDay()+6)%7]+', '+pad(d.getDate())+'. '+MONATE[d.getMonth()]+' '+d.getFullYear();
+  const tagText = WOCHENTAGE_LANG[(d.getDay()+6)%7]+', '+d.getDate()+'. '+MONATE[d.getMonth()]+' '+d.getFullYear();
   const f = feiertagFuer(tag);
   const soll = sollMinutenTag(tag), ist = istMinuten(tag);
+  const diff = ist - soll;
   const artOptionen = '<option value="">(Art wählen)</option>' +
     Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('');
+  const jetzt = id => '<button class="jetztBtn" id="'+id+'">Jetzt</button>';
   document.getElementById('heuteLinks').innerHTML =
-    '<div class="monthbar"><button id="tagZurueck">‹</button><strong style="font-size:18px">'+(istHeute?'Heute':'Tag')+'</strong><button id="tagWeiter">›</button></div>' +
-    '<div class="heuteDatum">'+tagText+(f?' – '+f:'')+'</div>' +
-    (istHeute ? '' : '<button class="sekundaer" id="tagHeute" style="width:100%;margin-bottom:6px">Zurück zu heute</button>') +
-    '<label>Tagesart</label><select id="hArt">'+artOptionen+'</select>' +
+    '<div class="daynav"><button id="tagZurueck" aria-label="Vorheriger Tag">‹</button>' +
+      '<div class="daytitle"><strong>'+(istHeute?'Heute':'Tag')+'</strong><span>'+tagText+(f?' · '+esc(f):'')+'</span></div>' +
+      '<button id="tagWeiter" aria-label="Nächster Tag">›</button></div>' +
+    (istHeute ? '' : '<div class="mitte"><button class="link" id="tagHeute">Zurück zu heute</button></div>') +
 
-    '<div class="zeitKarte"><h4>Kommen</h4>' +
-      '<input type="time" id="hKommen" value="'+(e.kommen||'')+'">' +
-      '<button class="jetztBtn" id="hKommenJetzt">Jetzt eintragen</button></div>' +
+    '<h3 class="gtitel">Tag</h3><div class="gruppe">' +
+      zeile('Tagesart','<select id="hArt">'+artOptionen+'</select>') + '</div>' +
 
-    '<div class="zeitKarte"><h4>Mittagspause</h4><div class="row">' +
-      '<div><label>Start</label><input type="time" id="hMittagVon" value="'+(e.mittagVon||'')+'"><button class="jetztBtn" id="hMittagVonJetzt">Jetzt</button></div>' +
-      '<div><label>Ende</label><input type="time" id="hMittagBis" value="'+(e.mittagBis||'')+'"><button class="jetztBtn" id="hMittagBisJetzt">Jetzt</button></div>' +
-      '</div><p style="font-size:13px;color:var(--muted);margin:8px 0 0">Dauer: '+(mittagMinuten(e)?mittagMinuten(e)+' Min.':'—')+'</p></div>' +
+    '<h3 class="gtitel">Arbeitszeit</h3><div class="gruppe">' +
+      zeile('Kommen','<input type="time" id="hKommen" value="'+esc(e.kommen||'')+'">'+jetzt('hKommenJetzt')) +
+      zeile('Gehen','<input type="time" id="hGehen" value="'+esc(e.gehen||'')+'">'+jetzt('hGehenJetzt')) + '</div>' +
 
-    '<div class="zeitKarte"><h4>Gehen</h4>' +
-      '<input type="time" id="hGehen" value="'+(e.gehen||'')+'">' +
-      '<button class="jetztBtn" id="hGehenJetzt">Jetzt eintragen</button></div>' +
+    '<h3 class="gtitel">Mittagspause</h3><div class="gruppe">' +
+      zeile('Start','<input type="time" id="hMittagVon" value="'+esc(e.mittagVon||'')+'">'+jetzt('hMittagVonJetzt')) +
+      zeile('Ende','<input type="time" id="hMittagBis" value="'+esc(e.mittagBis||'')+'">'+jetzt('hMittagBisJetzt')) +
+      zeile('Dauer','<span style="color:var(--muted)">'+(mittagMinuten(e)?mittagMinuten(e)+' Min.':'—')+'</span>') + '</div>' +
 
-    '<div class="zeitKarte"><h4>Kleine Pausen</h4>' +
-      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
-      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="hNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label></div>' +
+    '<h3 class="gtitel">Kleine Pausen</h3><div class="gruppe">' +
+      schalter('hFr','Frühstückspause <small>'+s.fruehstueckMinuten+' Min. werden abgezogen</small>', e.fruehstueck) +
+      schalter('hNa','Nachmittagspause <small>'+s.nachmittagMinuten+' Min. werden abgezogen</small>', e.nachmittag) + '</div>' +
 
-    '<div class="zeitKarte" style="background:var(--leise)"><h4>'+(istHeute?'Heute':'Dieser Tag')+'</h4>' +
-      '<div style="font-size:14px">Pausen gesamt: '+pausenGesamt(e)+' Min.<br>Soll: '+fmt(soll)+'<br>Ist: '+fmt(ist)+'<br>Plus/Minus: <b class="'+(ist-soll>=0?'plus':'minus')+'">'+((ist||e.kommen||e.art==='gleitzeit')?fmt(ist-soll):'—')+'</b></div></div>' +
+    '<h3 class="gtitel">'+(istHeute?'Heute':'Dieser Tag')+'</h3><div class="gruppe">' +
+      zeile('Pausen gesamt', pausenGesamt(e)+' Min.') +
+      zeile('Soll', fmt(soll)) +
+      zeile('Ist', fmt(ist)) +
+      zeile('Plus/Minus','<b class="'+(diff>=0?'plus':'minus')+'">'+((ist||e.kommen||e.art==='gleitzeit')?fmt(diff):'—')+'</b>') + '</div>' +
 
     '<button class="primary" id="hSpeichern">Speichern</button>';
 
@@ -465,20 +610,20 @@ function zeichneHeuteTabelle(){
     const diff = ist - soll;
     const zeigeDiff = fertig || soll>0;
     const pause = pausenGesamt(e);
-    html += '<tr class="klick '+(datum===heute?'heuteZeile':'')+'" data-d="'+datum+'">' +
-      '<td>'+(fertig?'<span class="punkt"></span>':'')+'</td>' +
+    html += '<tr class="klick '+(art?'t-'+art+' ':'')+(datum===heute?'heuteZeile':'')+'" data-d="'+datum+'">' +
+      '<td>'+(fertig?'<span class="punkt" title="Zeiten erfasst"></span>':'')+'</td>' +
       '<td>'+WOCHENTAGE[(wt+6)%7]+' '+pad(t)+'.</td>' +
-      '<td>'+(art?TAGESARTEN[art]:'')+'</td>' +
-      '<td>'+(e.kommen||'')+'</td><td>'+(e.gehen||'')+'</td>' +
-      '<td>'+(pause?pause+"'":'')+'</td>' +
+      '<td>'+(art?'<i class="adot"></i>'+TAGESARTEN[art]:'')+'</td>' +
+      '<td>'+esc(e.kommen||'')+'</td><td>'+esc(e.gehen||'')+'</td>' +
+      '<td>'+(pause?pause+' Min':'')+'</td>' +
       '<td>'+(soll?fmt(soll).replace(' h',''):'')+'</td>' +
       '<td>'+(ist?fmt(ist).replace(' h',''):'')+'</td>' +
       '<td class="'+(diff>=0?'plus':'minus')+'">'+(zeigeDiff?(diff>0?'+':'')+fmt(diff).replace(' h',''):'')+'</td></tr>';
   }
   const gd = istSumme - sollSumme;
-  html += '</tbody><tfoot><tr><td></td><td colspan="5"><b>Summe</b></td><td><b>'+fmt(sollSumme).replace(' h','')+'</b></td><td><b>'+fmt(istSumme).replace(' h','')+'</b></td>' +
-    '<td class="'+(gd>=0?'plus':'minus')+'"><b>'+(gd>0?'+':'')+fmt(gd).replace(' h','')+'</b></td></tr></tfoot></table>' +
-    '<p style="font-size:12px;color:var(--muted)"><span class="punkt"></span> = Zeiten erfasst. Zeile antippen wählt den Tag links aus.</p>';
+  html += '</tbody><tfoot><tr><td></td><td colspan="5">Summe</td><td>'+fmt(sollSumme).replace(' h','')+'</td><td>'+fmt(istSumme).replace(' h','')+'</td>' +
+    '<td class="'+(gd>=0?'plus':'minus')+'">'+(gd>0?'+':'')+fmt(gd).replace(' h','')+'</td></tr></tfoot></table>' +
+    '<p class="hinweis" style="margin-top:12px"><span class="punkt"></span> Zeiten erfasst · Zeile antippen wählt den Tag links aus.</p>';
   document.getElementById('heuteTabelle').innerHTML = html;
   document.querySelectorAll('#heuteTabelle tr.klick').forEach(z => z.onclick = () => {
     gewaehlterTag = z.dataset.d; zeichneAlles(); window.scrollTo(0,0);
@@ -487,15 +632,12 @@ function zeichneHeuteTabelle(){
 document.getElementById('hZurueck').onclick = () => { heuteMonat.setMonth(heuteMonat.getMonth()-1); zeichneHeuteTabelle(); };
 document.getElementById('hWeiter').onclick  = () => { heuteMonat.setMonth(heuteMonat.getMonth()+1); zeichneHeuteTabelle(); };
 
-// ---------- Feiertags-Dropdown mit Mehrfachauswahl ----------
+// ---------- Feiertags-Auswahl mit Mehrfachauswahl ----------
 function zeichneFeiertagsMenu(){
   const box = document.getElementById('feiertagsMenu');
-  const offen = box.querySelector('details') && box.querySelector('details').open;
-  box.innerHTML = '<details'+(offen?' open':'')+'><summary style="font-size:16px;padding:6px 0">Kalender wählen</summary>' +
-    Object.keys(KALENDER).map(k =>
-      '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px">' +
-      '<input type="checkbox" data-k="'+k+'" '+(daten.einstellungen.kalender[k]?'checked':'')+'> '+KALENDER[k].name+'</label>'
-    ).join('') + '</details>';
+  const aktiv = Object.keys(KALENDER).filter(k => daten.einstellungen.kalender[k]).length;
+  box.innerHTML = '<summary><span>Feiertagskalender <span style="color:var(--muted)">· '+aktiv+' aktiv</span></span></summary><div class="gruppe">' +
+    Object.keys(KALENDER).map(k => schalter(null, esc(KALENDER[k].name), daten.einstellungen.kalender[k], 'data-k="'+k+'"')).join('') + '</div>';
   box.querySelectorAll('input').forEach(i => i.onchange = () => {
     daten.einstellungen.kalender[i.dataset.k] = i.checked;
     speichern(); zeichneAlles();
@@ -505,41 +647,42 @@ function zeichneFeiertagsMenu(){
 // ---------- Schnellauswahl ----------
 function zeichneSchnellLeiste(){
   const s = daten.einstellungen;
-  const farben = { buero:'#d6e9ff', homeoffice:'#d9f5dd', frei:'#ececf0', urlaub:'#fff0c9', dienstreise:'#ead9ff', gleitzeit:'#ffe0b2' };
   document.getElementById('schnellLeiste').innerHTML =
-    '<span style="font-size:13px;color:var(--muted);width:100%">Schnell setzen, dann auf einen Tag tippen:</span>' +
-    Object.keys(farben).map(k =>
-      '<button data-art="'+k+'" style="background:'+farben[k]+';color:#1c1c1e'+(s.schnellart===k?';outline:2px solid #0a84ff':'')+'">'+TAGESARTEN[k]+'</button>'
+    '<p class="hinweis" style="width:100%">Art wählen, dann auf einen Tag tippen.</p>' +
+    ['buero','homeoffice','frei','urlaub','dienstreise','gleitzeit'].map(k =>
+      '<button class="chip t-'+k+(s.schnellart===k?' on':'')+'" data-art="'+k+'"><i></i>'+TAGESARTEN[k]+'</button>'
     ).join('') +
-    '<button data-art="menue" style="background:var(--feld);border:1px solid var(--line)'+(s.schnellart==='menue'?';outline:2px solid #0a84ff':'')+'">Menü öffnen</button>';
+    '<button class="chip neutral'+(s.schnellart==='menue'?' on':'')+'" data-art="menue">Menü öffnen</button>';
   document.querySelectorAll('#schnellLeiste button').forEach(b => b.onclick = () => {
     s.schnellart = b.dataset.art; speichern(); zeichneSchnellLeiste();
   });
 }
 function tagGetippt(datum){
+  kalAuswahl = datum;
   const art = daten.einstellungen.schnellart;
-  if (art === 'menue') { oeffneTag(datum); return; }
+  if (art === 'menue') { oeffneTag(datum); zeichneAlles(); return; }
   const e = daten.tage[datum] || {};
   if (e.art === art) { delete e.art; daten.tage[datum] = e; }
   else { e.art = art; daten.tage[datum] = e; }
   speichern(); zeichneAlles();
 }
 
-// ---------- Monatsansicht ----------
+// ---------- Monatsansicht wie iOS-Kalender ----------
 function zeichneMonat(){
-  document.getElementById('monatsname').textContent = MONATE[anzeige.getMonth()]+' '+anzeige.getFullYear();
-  document.getElementById('kopfzeile').innerHTML = WOCHENTAGE.map(w=>'<div class="dow">'+w+'</div>').join('');
   const jahr=anzeige.getFullYear(), monat=anzeige.getMonth();
+  document.getElementById('monatsname').innerHTML = MONATE[monat]+' <span class="yr">'+jahr+'</span>';
+  document.getElementById('kopfzeile').innerHTML = WOCHENTAGE.map((w,i)=>'<div class="dow" aria-label="'+WOCHENTAGE_LANG[i]+'">'+w+'</div>').join('');
   const erster = (new Date(jahr,monat,1).getDay()+6)%7;
   const anzahl = new Date(jahr,monat+1,0).getDate();
   const heute = iso(new Date());
   let html = '';
-  for(let i=0;i<erster;i++) html += '<div></div>';
+  for(let i=0;i<erster;i++) html += '<div class="blank"></div>';
   for(let t=1;t<=anzahl;t++){
     const datum = jahr+'-'+pad(monat+1)+'-'+pad(t);
     const art = tagesart(datum);
-    html += '<button class="day '+(art?'t-'+art:'')+(datum===heute?' heute':'')+'" data-d="'+datum+'">'+t+
-            '<small>'+(art?TAGESARTEN[art]:'')+'</small></button>';
+    const we = ((erster+t-1)%7)>=5;
+    html += '<button class="day'+(art?' t-'+art:'')+(we?' we':'')+(datum===heute?' heute':'')+(datum===kalAuswahl?' sel':'')+'" data-d="'+datum+'" aria-label="'+t+'. '+MONATE[monat]+(art?', '+TAGESARTEN[art]:'')+'">' +
+            '<span class="num">'+t+'</span><span class="dots">'+(art?'<i></i>':'')+'</span></button>';
   }
   document.getElementById('tage').innerHTML = html;
   document.querySelectorAll('#tage .day').forEach(b => {
@@ -547,6 +690,26 @@ function zeichneMonat(){
     let timer; b.ontouchstart = () => { timer = setTimeout(() => oeffneTag(b.dataset.d), 600); };
     b.ontouchend = b.ontouchmove = () => clearTimeout(timer);
   });
+  zeichneTagesDetail();
+}
+function zeichneTagesDetail(){
+  const d = kalAuswahl, dt = new Date(d+'T12:00:00');
+  const e = daten.tage[d] || {};
+  const art = tagesart(d), f = feiertagFuer(d);
+  const soll = sollMinutenTag(d), ist = istMinuten(d), pause = pausenGesamt(e);
+  const ev = (klasse, titel, zeit, sub) => '<div class="ev t-'+klasse+'"><div class="et">'+zeit+'</div><div class="eb"></div><div class="ex"><strong>'+esc(titel)+'</strong>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</div></div>';
+  const zeitText = erfasst(d) ? esc(e.kommen)+'<br>'+esc(e.gehen) : 'ganztägig';
+  const sub = erfasst(d)
+    ? 'Ist '+fmt(ist)+' · Soll '+fmt(soll)+(pause?' · Pause '+pause+' Min.':'')
+    : (soll ? 'Soll '+fmt(soll) : '');
+  let evs = '';
+  if (f) evs += ev('feiertag', f, 'ganztägig', '');
+  if (art && !(art==='feiertag' && f)) evs += ev(art, TAGESARTEN[art], zeitText, sub);
+  else if (!art && erfasst(d)) evs += ev('keine', 'Arbeitszeit', zeitText, sub);
+  document.getElementById('tagesDetail').innerHTML =
+    '<div class="detailkopf"><h3>'+WOCHENTAGE_LANG[(dt.getDay()+6)%7]+', '+dt.getDate()+'. '+MONATE[dt.getMonth()]+'</h3><button class="link" id="detailEdit">Bearbeiten ›</button></div>' +
+    (evs || '<p class="leer">Keine Einträge</p>');
+  document.getElementById('detailEdit').onclick = () => oeffneTag(d);
 }
 
 // ---------- Wochenansicht ----------
@@ -561,13 +724,13 @@ function zeichneWoche(){
     const art = tagesart(datum), name = feiertagFuer(datum);
     const e = daten.tage[datum] || {};
     sollW += sollMinutenTag(datum); istW += istMinuten(datum);
-    html += '<div class="wochenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'"'+(datum===heute?' style="outline:2px solid #0a84ff"':'')+'>' +
-      '<div class="tag">'+WOCHENTAGE[i]+'<br><span style="font-weight:400;font-size:12px">'+datum.slice(8)+'.</span></div>' +
-      '<div class="info">'+(art?TAGESARTEN[art]:'—')+(name?' ('+name+')':'')+
-        (e.kommen&&e.gehen?'<br>'+e.kommen+' – '+e.gehen:'')+'</div>' +
+    html += '<div class="wochenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'"'+(datum===heute?' style="outline:2px solid var(--cal)"':'')+'>' +
+      '<div class="tag">'+WOCHENTAGE[i]+'<br><span style="font-weight:400;font-size:13px">'+datum.slice(8)+'.</span></div>' +
+      '<div class="info">'+(art?TAGESARTEN[art]:'—')+(name?' ('+esc(name)+')':'')+
+        (e.kommen&&e.gehen?'<br>'+esc(e.kommen)+' – '+esc(e.gehen):'')+'</div>' +
       '<div class="zeit">'+(istMinuten(datum)?fmt(istMinuten(datum)):'')+'</div></div>';
   }
-  html += '<p style="font-size:14px">Woche: Soll '+fmt(sollW)+', Ist '+fmt(istW)+', Saldo <b>'+fmt(istW-sollW)+'</b></p>';
+  html += '<p style="font-size:15px;margin:12px 4px 0">Woche: Soll '+fmt(sollW)+', Ist '+fmt(istW)+', Saldo <b class="'+(istW-sollW>=0?'plus':'minus')+'">'+fmt(istW-sollW)+'</b></p>';
   document.getElementById('ansichtWoche').innerHTML = html;
   document.querySelectorAll('#ansichtWoche .wochenzeile').forEach(z => z.onclick = () => tagGetippt(z.dataset.d));
 }
@@ -575,7 +738,7 @@ function zeichneWoche(){
 // ---------- Listenansicht ----------
 function zeichneListe(){
   const jahr=anzeige.getFullYear(), monat=anzeige.getMonth();
-  document.getElementById('monatsname').textContent = MONATE[monat]+' '+jahr;
+  document.getElementById('monatsname').innerHTML = MONATE[monat]+' <span class="yr">'+jahr+'</span>';
   const anzahl = new Date(jahr,monat+1,0).getDate();
   let html = '<div class="listenzeile kopf"><div>Tag</div><div>Art</div><div>Von</div><div>Bis</div><div>Dauer</div><div>+/−</div></div>';
   let sollSumme=0, istSumme=0;
@@ -594,12 +757,12 @@ function zeichneListe(){
     html += '<div class="listenzeile '+(art?'t-'+art:'')+'" data-d="'+datum+'">' +
       '<div>'+WOCHENTAGE[(wt+6)%7]+' '+pad(t)+'.</div>' +
       '<div>'+(art?TAGESARTEN[art]:'')+'</div>' +
-      '<div>'+(e.kommen||'')+'</div><div>'+(e.gehen||'')+'</div>' +
+      '<div>'+esc(e.kommen||'')+'</div><div>'+esc(e.gehen||'')+'</div>' +
       '<div>'+(ist?fmt(ist).replace(' h',''):'')+'</div>' +
       '<div class="'+klasse+'">'+diffText+'</div></div>';
   }
   const gd = istSumme - sollSumme;
-  html += '<p style="font-size:14px">Monat: Soll '+fmt(sollSumme)+', Ist '+fmt(istSumme)+', Saldo <b class="'+(gd>=0?'plus':'minus')+'">'+fmt(gd)+'</b></p>';
+  html += '<p style="font-size:15px;margin:12px 4px 0">Monat: Soll '+fmt(sollSumme)+', Ist '+fmt(istSumme)+', Saldo <b class="'+(gd>=0?'plus':'minus')+'">'+fmt(gd)+'</b></p>';
   document.getElementById('ansichtListe').innerHTML = html;
   document.querySelectorAll('#ansichtListe .listenzeile[data-d]').forEach(z => z.onclick = () => oeffneTag(z.dataset.d));
 }
@@ -627,28 +790,41 @@ document.getElementById('weiter').onclick = () => {
   if (ansicht==='woche') wochenStart = plusTage(wochenStart,7); else anzeige.setMonth(anzeige.getMonth()+1);
   zeichneKalender();
 };
+document.getElementById('kalHeute').onclick = () => {
+  anzeige = new Date(); anzeige.setDate(1);
+  wochenStart = montagDerWoche(new Date());
+  kalAuswahl = iso(new Date());
+  zeichneKalender();
+};
 
-// ---------- Tag bearbeiten (mit Vorlagen und Mittagspause) ----------
+// ---------- Tag bearbeiten (Blatt mit Vorlagen und Mittagspause) ----------
 function oeffneTag(datum){
   const e = daten.tage[datum] || {};
   const f = feiertagFuer(datum);
   const s = daten.einstellungen;
+  const dt = new Date(datum+'T12:00:00');
   document.getElementById('tagSheet').innerHTML =
-    '<h3>'+datum.split('-').reverse().join('.')+(f?' – '+f:'')+'</h3>' +
-    '<label>Vorlage anwenden</label><div class="schnell">' +
-      daten.vorlagen.map((v,i)=>'<button class="sekundaer" data-v="'+i+'">'+v.name+'</button>').join('') + '</div>' +
-    '<label>Tagesart</label><select id="fArt"><option value="">(automatisch / leer)</option>' +
-      Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('') + '</select>' +
-    '<div class="row"><div><label>Kommen</label><input type="time" id="fKommen" value="'+(e.kommen||'')+'"></div>' +
-    '<div><label>Gehen</label><input type="time" id="fGehen" value="'+(e.gehen||'')+'"></div></div>' +
-    '<div class="row"><div><label>Mittagspause Start</label><input type="time" id="fMVon" value="'+(e.mittagVon||'')+'"></div>' +
-    '<div><label>Mittagspause Ende</label><input type="time" id="fMBis" value="'+(e.mittagBis||'')+'"></div></div>' +
-    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fFr" '+(e.fruehstueck?'checked':'')+'> Frühstückspause genutzt ('+s.fruehstueckMinuten+' Min.)</label>' +
-    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px"><input type="checkbox" id="fNa" '+(e.nachmittag?'checked':'')+'> Nachmittagspause genutzt ('+s.nachmittagMinuten+' Min.)</label>' +
+    '<div class="sheetkopf"><h3>'+WOCHENTAGE_LANG[(dt.getDay()+6)%7]+', '+dt.getDate()+'. '+MONATE[dt.getMonth()]+'</h3><button class="link" id="fClose">Fertig</button></div>' +
+    (f ? '<p class="hinweis">'+esc(f)+'</p>' : '') +
+    '<h3 class="gtitel">Vorlage anwenden</h3><div class="schnell" style="margin:0 4px">' +
+      (daten.vorlagen.length ? daten.vorlagen.map((v,i)=>'<button class="chip" data-v="'+i+'">'+esc(v.name)+'</button>').join('') : '<span class="hinweis">Keine Vorlagen vorhanden.</span>') + '</div>' +
+    '<h3 class="gtitel">Tag</h3><div class="gruppe">' +
+      zeile('Tagesart','<select id="fArt"><option value="">(automatisch / leer)</option>'+
+        Object.keys(TAGESARTEN).map(k=>'<option value="'+k+'" '+(e.art===k?'selected':'')+'>'+TAGESARTEN[k]+'</option>').join('')+'</select>') + '</div>' +
+    '<h3 class="gtitel">Arbeitszeit</h3><div class="gruppe">' +
+      zeile('Kommen','<input type="time" id="fKommen" value="'+esc(e.kommen||'')+'">') +
+      zeile('Gehen','<input type="time" id="fGehen" value="'+esc(e.gehen||'')+'">') + '</div>' +
+    '<h3 class="gtitel">Mittagspause</h3><div class="gruppe">' +
+      zeile('Start','<input type="time" id="fMVon" value="'+esc(e.mittagVon||'')+'">') +
+      zeile('Ende','<input type="time" id="fMBis" value="'+esc(e.mittagBis||'')+'">') + '</div>' +
+    '<h3 class="gtitel">Kleine Pausen</h3><div class="gruppe">' +
+      schalter('fFr','Frühstückspause <small>'+s.fruehstueckMinuten+' Min.</small>', e.fruehstueck) +
+      schalter('fNa','Nachmittagspause <small>'+s.nachmittagMinuten+' Min.</small>', e.nachmittag) + '</div>' +
     '<button class="primary" id="fSpeichern">Speichern</button>' +
-    '<button class="sekundaer" id="fAlsVorlage" style="width:100%;margin-top:8px">Als neue Vorlage speichern</button>' +
-    '<button class="primary" id="fLoeschen" style="background:#ff453a">Eintrag löschen</button>';
+    '<div class="mitte" style="margin-top:8px"><button class="link" id="fAlsVorlage">Als neue Vorlage speichern</button><br>' +
+    '<button class="link rot" id="fLoeschen">Eintrag löschen</button></div>';
   document.getElementById('tagModal').classList.add('open');
+  document.getElementById('fClose').onclick = schliesseTag;
   document.querySelectorAll('#tagSheet [data-v]').forEach(b => b.onclick = () => {
     vorlageAnwenden(datum, daten.vorlagen[b.dataset.v]); schliesseTag(); zeichneAlles();
   });
@@ -670,6 +846,7 @@ function oeffneTag(datum){
 }
 function schliesseTag(){ document.getElementById('tagModal').classList.remove('open'); }
 document.getElementById('tagModal').onclick = e => { if(e.target.id==='tagModal') schliesseTag(); };
+document.addEventListener('keydown', e => { if(e.key==='Escape') schliesseTag(); });
 
 // ---------- Balkendiagramm: Soll und Ist pro Monat ----------
 function diagrammJahr(jahr){
@@ -678,7 +855,7 @@ function diagrammJahr(jahr){
   const max = Math.max(10, ...werte.map(w=>Math.max(w.soll,w.ist)));
   const B=320, H=170, links=28, unten=22, oben=8;
   const nutz = H-unten-oben, breite=(B-links)/12;
-  let svg = '<svg viewBox="0 0 '+B+' '+H+'" style="width:100%;height:auto">';
+  let svg = '<svg viewBox="0 0 '+B+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Soll und Ist pro Monat in Stunden">';
   for(let i=0;i<=4;i++){
     const y = oben + nutz - nutz*i/4;
     svg += '<line x1="'+links+'" x2="'+B+'" y1="'+y+'" y2="'+y+'" stroke="#8e8e93" stroke-opacity="0.3"/>' +
@@ -687,8 +864,8 @@ function diagrammJahr(jahr){
   werte.forEach((w,m)=>{
     const x = links + m*breite + breite*0.12, bw = breite*0.36;
     const hs = nutz*w.soll/max, hi = nutz*w.ist/max;
-    svg += '<rect x="'+x+'" y="'+(oben+nutz-hs)+'" width="'+bw+'" height="'+hs+'" fill="#8e8e93" fill-opacity="0.6"/>' +
-           '<rect x="'+(x+bw+1)+'" y="'+(oben+nutz-hi)+'" width="'+bw+'" height="'+hi+'" fill="#0a84ff"/>' +
+    svg += '<rect x="'+x+'" y="'+(oben+nutz-hs)+'" width="'+bw+'" height="'+hs+'" rx="1.5" fill="#8e8e93" fill-opacity="0.6"/>' +
+           '<rect x="'+(x+bw+1)+'" y="'+(oben+nutz-hi)+'" width="'+bw+'" height="'+hi+'" rx="1.5" fill="#0a84ff"/>' +
            '<text x="'+(x+bw)+'" y="'+(H-8)+'" font-size="8" fill="#8e8e93" text-anchor="middle">'+MONATE_KURZ[m]+'</text>';
   });
   svg += '</svg>';
@@ -709,7 +886,7 @@ function kennzahlKarte(a){
 }
 function gleitzeitKarte(jahr, monat){
   const g = gleitzeitKonto();
-  if (!g) return '<div class="card"><strong>Gleitzeitkonto</strong><p>Bitte unter Einstellungen den Gleitzeitstand und das Datum dazu setzen.</p></div>';
+  if (!g) return '<div class="card"><strong>Gleitzeitkonto</strong><p class="hinweis">Bitte unter Einstellungen den Gleitzeitstand und das Datum dazu setzen.</p></div>';
   const mm = g.monate[jahr+'-'+pad(monat+1)];
   const auszahlungMonat = !g.reset ? '—' : (mm ? fmt(mm.ausbezahlt) + (mm.aktuell ? ' (voraussichtlich)' : '') : '—');
   return '<div class="card"><strong>Gleitzeitkonto</strong><div class="kennzahlen">' +
@@ -717,7 +894,7 @@ function gleitzeitKarte(jahr, monat){
     '<div class="kennzahl"><span>Monatsmaximum</span><b>'+(g.reset?fmt(g.maxM):'Zurücksetzen aus')+'</b></div>' +
     '<div class="kennzahl"><span>Auszahlung im Monat</span><b>'+auszahlungMonat+'</b></div>' +
     '<div class="kennzahl"><span>Bisher ausbezahlt</span><b>'+(g.reset?fmt(g.ausbezahlt):'—')+'</b></div></div>' +
-    '<p style="font-size:12px;color:var(--muted)">Tage ohne Eintrag an Arbeitstagen zählen als Minus. Ein Gleitzeittag zieht die Sollzeit eines Arbeitstages ab.</p></div>';
+    '<p class="hinweis" style="margin-top:12px">Tage ohne Eintrag an Arbeitstagen zählen als Minus. Ein Gleitzeittag zieht die Sollzeit eines Arbeitstages ab.</p></div>';
 }
 function zeichneDashboard(){
   const jahr = dashMonat.getFullYear(), monat = dashMonat.getMonth();
@@ -725,7 +902,7 @@ function zeichneDashboard(){
   const gs = gesamtSaldo();
   const prozent = u.gesamt>0 ? Math.min(100, Math.round(u.genommen/u.gesamt*100)) : 0;
   document.getElementById('seite-dashboard').innerHTML =
-    '<div class="card"><div class="monthbar"><button id="dZurueck">‹</button><strong>'+MONATE[monat]+' '+jahr+'</strong><button id="dWeiter">›</button></div></div>' +
+    '<div class="card"><div class="monthbar" style="margin:0"><strong>'+MONATE[monat]+' <span class="yr">'+jahr+'</span></strong><div class="pfeile"><button id="dZurueck" aria-label="Vorheriger Monat">‹</button><button id="dWeiter" aria-label="Nächster Monat">›</button></div></div></div>' +
     gleitzeitKarte(jahr, monat) +
     '<div class="card"><strong>Monatsübersicht</strong>'+kennzahlKarte(m)+'</div>' +
     '<div class="card"><strong>Jahresübersicht '+jahr+'</strong>'+kennzahlKarte(j)+'</div>' +
@@ -736,8 +913,8 @@ function zeichneDashboard(){
         '<div class="kennzahl"><span>Resturlaub</span><b class="'+(u.rest>=0?'plus':'minus')+'">'+u.rest+'</b></div>' +
         '<div class="kennzahl"><span>Genommen im Monat</span><b>'+m.urlaub+'</b></div></div>' +
       '<div class="balken"><div style="width:'+prozent+'%"></div></div>' +
-      '<p style="font-size:12px;color:var(--muted)">Gezählt werden Urlaubstage von Montag bis Freitag. Das Kontingent stellst du unter Einstellungen ein.</p></div>' +
-    '<div class="card"><strong>Überstundensaldo gesamt</strong><p>' +
+      '<p class="hinweis" style="margin-top:10px">Gezählt werden Urlaubstage von Montag bis Freitag. Das Kontingent stellst du unter Einstellungen ein.</p></div>' +
+    '<div class="card"><strong>Überstundensaldo gesamt</strong><p style="margin:4px 0 0">' +
       (gs===null ? 'Bitte unter Einstellungen ein Startdatum setzen.' : 'Seit '+daten.einstellungen.startdatum.split('-').reverse().join('.')+': <b>'+fmt(gs)+'</b> (bis gestern)') + '</p></div>' +
     '<div class="card"><strong>Soll und Ist pro Monat '+jahr+'</strong>'+diagrammJahr(jahr)+'</div>';
   document.getElementById('dZurueck').onclick = () => { dashMonat.setMonth(dashMonat.getMonth()-1); zeichneDashboard(); };
@@ -747,26 +924,37 @@ function zeichneDashboard(){
 // ---------- Einstellungen und Export ----------
 function zeichneEinstellungen(){
   const s = daten.einstellungen;
+  const zahl = (id, wert, step) => '<input type="number" id="'+id+'"'+(step?' step="'+step+'"':'')+' value="'+esc(wert)+'" inputmode="decimal">';
   document.getElementById('seite-einstellungen').innerHTML =
-    '<div class="card"><label>Wöchentliche Soll-Arbeitszeit (Stunden)</label><input type="number" step="0.25" id="eWoche" value="'+s.wochenSollStunden+'">' +
-    '<label>Vorarbeit pro Arbeitstag für Brückentage (Minuten)</label><input type="number" id="eVor" value="'+s.vorarbeitMinuten+'">' +
-    '<label>Frühstückspause (Minuten)</label><input type="number" id="eFr" value="'+s.fruehstueckMinuten+'">' +
-    '<label>Nachmittagspause (Minuten)</label><input type="number" id="eNa" value="'+s.nachmittagMinuten+'">' +
-    '<label>Urlaubskontingent pro Jahr (Tage)</label><input type="number" step="0.5" id="eUrlaub" value="'+s.urlaubstageProJahr+'">' +
-    '<label>Startdatum für den Überstundensaldo</label><input type="date" id="eStart" value="'+s.startdatum+'">' +
-    '<strong style="display:block;margin-top:16px">Gleitzeitkonto</strong>' +
-    '<label>Aktueller Gleitzeitstand (Stunden)</label><input type="number" step="0.25" id="eGStart" value="'+s.gleitStart+'">' +
-    '<label>Stand gilt zu Beginn dieses Datums</label><input type="date" id="eGDatum" value="'+s.gleitStichtag+'">' +
-    '<label>Monatsmaximum (Stunden)</label><input type="number" step="0.25" id="eGMax" value="'+s.gleitMax+'">' +
-    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px;margin-top:12px"><input type="checkbox" id="eGReset" '+(s.gleitReset?'checked':'')+'> Monatlich auf das Maximum zurücksetzen</label>' +
-    '<p style="font-size:12px;color:var(--muted);margin:4px 0 0">An: Alles über dem Maximum wird am Monatsende ausbezahlt und der Stand auf das Maximum gesetzt. Aus: Der Saldo summiert sich immer weiter.</p>' +
-    '<label style="display:flex;gap:10px;align-items:center;color:inherit;font-size:16px;margin-top:16px"><input type="checkbox" id="eDunkel" '+(s.dunkelmodus?'checked':'')+'> Dunkelmodus</label>' +
-    '<button class="primary" id="eSpeichern">Einstellungen speichern</button></div>' +
-    '<div class="card"><strong>Vorlagen</strong>' +
-      daten.vorlagen.map((v,i)=>'<p>'+v.name+' ('+v.kommen+' – '+v.gehen+') <button class="sekundaer" data-del="'+i+'">Löschen</button></p>').join('') + '</div>' +
-    '<div class="card"><button class="primary" id="exCsv">Export als CSV (Excel)</button>' +
-    '<button class="primary" id="exSicherung">Sicherung exportieren</button>' +
-    '<label>Sicherung wiederherstellen</label><input type="file" id="imSicherung" accept=".json"></div>';
+    '<h3 class="gtitel">Arbeitszeit</h3><div class="gruppe">' +
+      zeile('Wöchentliche Soll-Arbeitszeit <small>Stunden</small>', zahl('eWoche', s.wochenSollStunden, '0.25')) +
+      zeile('Vorarbeit pro Arbeitstag <small>Minuten für Brückentage</small>', zahl('eVor', s.vorarbeitMinuten)) +
+      zeile('Frühstückspause <small>Minuten</small>', zahl('eFr', s.fruehstueckMinuten)) +
+      zeile('Nachmittagspause <small>Minuten</small>', zahl('eNa', s.nachmittagMinuten)) + '</div>' +
+
+    '<h3 class="gtitel">Urlaub und Saldo</h3><div class="gruppe">' +
+      zeile('Urlaubskontingent pro Jahr <small>Tage</small>', zahl('eUrlaub', s.urlaubstageProJahr, '0.5')) +
+      zeile('Startdatum Überstundensaldo', '<input type="date" id="eStart" value="'+esc(s.startdatum)+'">') + '</div>' +
+
+    '<h3 class="gtitel">Gleitzeitkonto</h3><div class="gruppe">' +
+      zeile('Aktueller Gleitzeitstand <small>Stunden</small>', zahl('eGStart', s.gleitStart, '0.25')) +
+      zeile('Stand gilt zu Beginn von', '<input type="date" id="eGDatum" value="'+esc(s.gleitStichtag)+'">') +
+      zeile('Monatsmaximum <small>Stunden</small>', zahl('eGMax', s.gleitMax, '0.25')) +
+      schalter('eGReset','Monatlich auf Maximum zurücksetzen', s.gleitReset) + '</div>' +
+    '<p class="fussnote">An: Alles über dem Maximum wird am Monatsende ausbezahlt und der Stand auf das Maximum gesetzt. Aus: Der Saldo summiert sich immer weiter.</p>' +
+
+    '<h3 class="gtitel">Darstellung</h3><div class="gruppe">' + schalter('eDunkel','Dunkelmodus', s.dunkelmodus) + '</div>' +
+    '<button class="primary" id="eSpeichern">Einstellungen speichern</button>' +
+
+    '<h3 class="gtitel">Vorlagen</h3><div class="gruppe">' +
+      (daten.vorlagen.length ? daten.vorlagen.map((v,i)=>
+        '<div class="zeile"><span class="zl">'+esc(v.name)+'<small>'+esc(v.kommen)+' – '+esc(v.gehen)+'</small></span><button class="link rot" data-del="'+i+'">Löschen</button></div>').join('')
+        : '<div class="zeile"><span class="zl" style="color:var(--muted)">Keine Vorlagen vorhanden</span></div>') + '</div>' +
+
+    '<h3 class="gtitel">Daten</h3><div class="gruppe">' +
+      '<button class="zeile" id="exCsv"><span class="zl">Export als CSV (Excel)</span><span class="chev">›</span></button>' +
+      '<button class="zeile" id="exSicherung"><span class="zl">Sicherung exportieren</span><span class="chev">›</span></button>' +
+      '<div class="zeile"><span class="zl">Sicherung wiederherstellen</span><span class="zr"><input type="file" id="imSicherung" accept=".json"></span></div></div>';
   document.getElementById('eDunkel').onchange = e => { s.dunkelmodus = e.target.checked; speichern(); wendeDesignAn(); };
   document.getElementById('eSpeichern').onclick = () => {
     s.wochenSollStunden = Number(document.getElementById('eWoche').value)||0;
@@ -800,13 +988,13 @@ function exportCsv(){
     const e=daten.tage[d];
     zeilen.push([d,TAGESARTEN[tagesart(d)]||'',e.kommen||'',e.gehen||'',e.mittagVon||'',e.mittagBis||'',e.fruehstueck?'ja':'nein',e.nachmittag?'ja':'nein',pausenGesamt(e),istMinuten(d),sollMinutenTag(d)].join(';'));
   });
-  download('anwesenheit.csv','\ufeff'+zeilen.join('\n'),'text/csv;charset=utf-8');
+  download('anwesenheit.csv','﻿'+zeilen.join('\n'),'text/csv;charset=utf-8');
 }
 function exportSicherung(){ download('planer-sicherung.json',JSON.stringify(daten,null,2),'application/json'); }
 function importSicherung(ev){
   const datei=ev.target.files[0]; if(!datei) return;
   const r=new FileReader();
-  r.onload=()=>{ try{ daten=JSON.parse(r.result); daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen); speichern(); wendeDesignAn(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
+  r.onload=()=>{ try{ daten=JSON.parse(r.result); daten.einstellungen = Object.assign({}, standard.einstellungen, daten.einstellungen); daten.vorlagen = daten.vorlagen || standard.vorlagen; daten.tage = daten.tage || {}; speichern(); wendeDesignAn(); zeichneAlles(); alert('Sicherung geladen'); }catch(x){ alert('Datei nicht lesbar'); } };
   r.readAsText(datei);
 }
 
@@ -821,4 +1009,3 @@ zeichneAlles();
 </script>
 </body>
 </html>
-
